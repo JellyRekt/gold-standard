@@ -1,4 +1,4 @@
-package com.jellyrekt;
+package com.jellyrekt.goldstandard;
 
 public class Main {
     public static void main(String[] args) {
