@@ -24,6 +24,10 @@ public final class EconomyLookup {
         return Optional.ofNullable(services.load(Economy.class));
     }
 
+    public Optional<String> configuredCurrency() {
+        return configuredCurrency;
+    }
+
     /**
      * Returns the configured currency if the provider has it, or the provider's default for GoldStandard
      * when none is configured. A configured currency the provider lacks gives nothing, never the default,
