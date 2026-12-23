@@ -43,12 +43,23 @@ class EconomyLookupTests {
     }
 
     @Test
-    void usesTheConfiguredCurrency() {
+    void usesTheConfiguredCurrencyWhenTheProviderHasIt() {
         Economy economy = mock(Economy.class);
+        when(economy.hasCurrency("Gold")).thenReturn(true);
         when(economy.getDefaultCurrency(PLUGIN_NAME)).thenReturn("Dollar");
         EconomyLookup lookup = new EconomyLookup(services, PLUGIN_NAME, Optional.of("Gold"));
 
-        assertEquals("Gold", lookup.currency(economy));
+        assertEquals(Optional.of("Gold"), lookup.currency(economy));
+    }
+
+    @Test
+    void findsNoCurrencyRatherThanTheDefaultWhenTheConfiguredOneIsMissing() {
+        Economy economy = mock(Economy.class);
+        when(economy.hasCurrency("Gold")).thenReturn(false);
+        when(economy.getDefaultCurrency(PLUGIN_NAME)).thenReturn("Dollar");
+        EconomyLookup lookup = new EconomyLookup(services, PLUGIN_NAME, Optional.of("Gold"));
+
+        assertEquals(Optional.empty(), lookup.currency(economy));
     }
 
     @Test
@@ -57,6 +68,6 @@ class EconomyLookupTests {
         when(economy.getDefaultCurrency(PLUGIN_NAME)).thenReturn("Dollar");
         EconomyLookup lookup = new EconomyLookup(services, PLUGIN_NAME, Optional.empty());
 
-        assertEquals("Dollar", lookup.currency(economy));
+        assertEquals(Optional.of("Dollar"), lookup.currency(economy));
     }
 }
