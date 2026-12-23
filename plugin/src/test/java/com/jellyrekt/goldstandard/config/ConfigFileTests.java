@@ -1,6 +1,7 @@
 package com.jellyrekt.goldstandard.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,14 +42,15 @@ class ConfigFileTests {
     }
 
     @Test
-    void recordsTheVersionInAFileWithoutOneAndKeepsItsSettings() throws Exception {
-        Files.writeString(path, "commodity:\n  material: DIAMOND\ncurrency: Gems\n");
+    void savesAMigratedFileKeepingItsSettings() throws Exception {
+        String text = "commodity:\n  material: DIAMOND\ncurrency: Gems\n";
+        Files.writeString(path, text);
 
         load();
 
+        assertNotEquals(text, Files.readString(path));
         YamlConfiguration saved = new YamlConfiguration();
         saved.load(path.toFile());
-        assertEquals(1, saved.getInt("config-version"));
         assertEquals("DIAMOND", saved.getString("commodity.material"));
         assertEquals("Gems", saved.getString("currency"));
     }
@@ -64,8 +66,13 @@ class ConfigFileTests {
     }
 
     @Test
-    void rejectsAFileNewerThanThePlugin() throws IOException {
-        assertRejectedUntouched("config-version: 2\ncommodity:\n  material: DIAMOND\n", "config-version is 2");
+    void leavesAFileTheMigratorRefusesUntouched() throws IOException {
+        String text = "config-version: 2\ncommodity:\n  material: DIAMOND\n";
+        Files.writeString(path, text);
+
+        assertThrows(IllegalStateException.class, this::load);
+
+        assertEquals(text, Files.readString(path));
     }
 
     @Test
