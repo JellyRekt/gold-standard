@@ -24,7 +24,15 @@ public final class EconomyLookup {
         return Optional.ofNullable(services.load(Economy.class));
     }
 
-    public String currency(Economy economy) {
-        return configuredCurrency.orElseGet(() -> economy.getDefaultCurrency(pluginName));
+    /**
+     * Returns the configured currency if the provider has it, or the provider's default for GoldStandard
+     * when none is configured. A configured currency the provider lacks gives nothing, never the default,
+     * so GoldStandard doesn't handle a currency the administrator didn't choose.
+     */
+    public Optional<String> currency(Economy economy) {
+        if (configuredCurrency.isPresent()) {
+            return configuredCurrency.filter(economy::hasCurrency);
+        }
+        return Optional.of(economy.getDefaultCurrency(pluginName));
     }
 }
