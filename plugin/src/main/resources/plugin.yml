@@ -1,0 +1,5 @@
+name: GoldStandard
+version: '${project.version}'
+main: com.jellyrekt.goldstandard.GoldStandard
+api-version: '1.16'
+description: '${project.description}'
