@@ -1,12 +1,16 @@
 package com.jellyrekt.goldstandard.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,6 +66,25 @@ class ConfigFileTests {
     @Test
     void rejectsAFileNewerThanThePlugin() throws IOException {
         assertRejectedUntouched("config-version: 2\ncommodity:\n  material: DIAMOND\n", "config-version is 2");
+    }
+
+    @Test
+    void shipsAFileThatIsCurrentAndUsesGoldIngotsAndTheProvidersDefaultCurrency() throws IOException {
+        String shipped = shippedFile();
+        Files.writeString(path, shipped);
+
+        GoldStandardConfig config = load();
+
+        assertEquals(Material.GOLD_INGOT, config.commodityMaterial());
+        assertEquals(Optional.empty(), config.currency());
+        assertEquals(shipped, Files.readString(path));
+    }
+
+    private String shippedFile() throws IOException {
+        try (InputStream stream = getClass().getClassLoader().getResourceAsStream("config.yml")) {
+            assertNotNull(stream, "config.yml isn't shipped");
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     private void assertRejectedUntouched(String text, String reason) throws IOException {

@@ -1,9 +1,11 @@
 package com.jellyrekt.goldstandard;
 
+import com.jellyrekt.goldstandard.config.ConfigFile;
+import com.jellyrekt.goldstandard.config.GoldStandardConfig;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import com.jellyrekt.goldstandard.economy.EconomyPresenceCheck;
 import com.jellyrekt.goldstandard.economy.VaultUnlockedRequirement;
-import java.util.Optional;
+import java.io.File;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class GoldStandard extends JavaPlugin {
@@ -15,7 +17,7 @@ public final class GoldStandard extends JavaPlugin {
 
     private void buildObjectGraph() {
         new VaultUnlockedRequirement(this::isClassLoadable).check();
-        registerEconomyPresenceCheck();
+        registerEconomyPresenceCheck(loadConfig());
     }
 
     private boolean isClassLoadable(String name) {
@@ -27,8 +29,14 @@ public final class GoldStandard extends JavaPlugin {
         }
     }
 
-    private void registerEconomyPresenceCheck() {
-        EconomyLookup economyLookup = new EconomyLookup(getServer().getServicesManager(), getName(), Optional.empty());
+    private GoldStandardConfig loadConfig() {
+        saveDefaultConfig();
+        return new ConfigFile(new File(getDataFolder(), "config.yml")).load();
+    }
+
+    private void registerEconomyPresenceCheck(GoldStandardConfig config) {
+        EconomyLookup economyLookup =
+                new EconomyLookup(getServer().getServicesManager(), getName(), config.currency());
         getServer().getPluginManager().registerEvents(new EconomyPresenceCheck(economyLookup, this), this);
     }
 }
