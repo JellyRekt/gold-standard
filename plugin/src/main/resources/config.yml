@@ -1,0 +1,8 @@
+config-version: 1
+
+commodity:
+  # The item behind the economy. One item is one unit of currency.
+  material: GOLD_INGOT
+
+# The economy provider's currency to use. Leave this out to use its default.
+# currency: gold
