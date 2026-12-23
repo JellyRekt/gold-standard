@@ -1,0 +1,63 @@
+package com.jellyrekt.goldstandard.economy;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Optional;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import net.milkbowl.vault2.economy.Economy;
+import org.bukkit.Server;
+import org.bukkit.event.server.ServerLoadEvent;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.PluginManager;
+import org.bukkit.plugin.ServicesManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class EconomyPresenceCheckTests {
+
+    private Plugin plugin;
+    private PluginManager pluginManager;
+    private ServicesManager services;
+    private Logger logger;
+    private EconomyPresenceCheck check;
+
+    @BeforeEach
+    void setUp() {
+        plugin = mock(Plugin.class);
+        pluginManager = mock(PluginManager.class);
+        services = mock(ServicesManager.class);
+        logger = mock(Logger.class);
+        Server server = mock(Server.class);
+        when(plugin.getServer()).thenReturn(server);
+        when(server.getPluginManager()).thenReturn(pluginManager);
+        when(plugin.getLogger()).thenReturn(logger);
+        check = new EconomyPresenceCheck(new EconomyLookup(services, "GoldStandard", Optional.empty()), plugin);
+    }
+
+    @Test
+    void leavesThePluginEnabledWhenAProviderIsRegistered() {
+        when(services.load(Economy.class)).thenReturn(mock(Economy.class));
+
+        check.onServerLoad(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
+
+        verify(pluginManager, never()).disablePlugin(any());
+        verify(logger, never()).log(any(Level.class), anyString());
+    }
+
+    @Test
+    void logsTheMissingProviderAndDisablesThePluginWithoutOne() {
+        check.onServerLoad(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
+
+        verify(logger).log(eq(Level.SEVERE),
+                argThat((String message) -> message.contains("VaultUnlocked") && message.contains("economy provider")));
+        verify(pluginManager).disablePlugin(plugin);
+    }
+}
