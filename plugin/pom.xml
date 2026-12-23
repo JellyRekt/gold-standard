@@ -27,6 +27,11 @@
         </dependency>
 
         <dependency>
+            <groupId>com.jellyrekt</groupId>
+            <artifactId>config-migration</artifactId>
+        </dependency>
+
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
         </dependency>
@@ -57,6 +62,12 @@
                         </goals>
                         <configuration>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <relocations>
+                                <relocation>
+                                    <pattern>com.jellyrekt.configuration.migration</pattern>
+                                    <shadedPattern>com.jellyrekt.goldstandard.libs.configmigration</shadedPattern>
+                                </relocation>
+                            </relocations>
                         </configuration>
                     </execution>
                 </executions>
