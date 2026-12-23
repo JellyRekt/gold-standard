@@ -53,6 +53,34 @@ class EconomyPresenceCheckTests {
     }
 
     @Test
+    void warnsButStaysEnabledWhenTheConfiguredCurrencyIsMissing() {
+        Economy economy = mock(Economy.class);
+        when(economy.hasCurrency("Gold")).thenReturn(false);
+        when(services.load(Economy.class)).thenReturn(economy);
+        EconomyPresenceCheck withCurrency =
+                new EconomyPresenceCheck(new EconomyLookup(services, "GoldStandard", Optional.of("Gold")), plugin);
+
+        withCurrency.onServerLoad(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
+
+        verify(logger).log(eq(Level.WARNING), argThat((String message) -> message.contains("Gold")));
+        verify(pluginManager, never()).disablePlugin(any());
+    }
+
+    @Test
+    void staysQuietWhenTheConfiguredCurrencyExists() {
+        Economy economy = mock(Economy.class);
+        when(economy.hasCurrency("Gold")).thenReturn(true);
+        when(services.load(Economy.class)).thenReturn(economy);
+        EconomyPresenceCheck withCurrency =
+                new EconomyPresenceCheck(new EconomyLookup(services, "GoldStandard", Optional.of("Gold")), plugin);
+
+        withCurrency.onServerLoad(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
+
+        verify(logger, never()).log(any(Level.class), anyString());
+        verify(pluginManager, never()).disablePlugin(any());
+    }
+
+    @Test
     void logsTheMissingProviderAndDisablesThePluginWithoutOne() {
         check.onServerLoad(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
 
