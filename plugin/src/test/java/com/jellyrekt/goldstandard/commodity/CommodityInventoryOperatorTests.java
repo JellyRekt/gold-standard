@@ -90,6 +90,16 @@ class CommodityInventoryOperatorTests {
     }
 
     @Test
+    void removesOnlyTheAmountFromAStackAboveTheInventorysOwnStackLimit() {
+        Inventory inventory = inventoryOf(gold(64), gold(10));
+        when(inventory.getMaxStackSize()).thenReturn(16);
+
+        operator.remove(inventory, 4);
+
+        assertStorageAmounts(inventory, 60, 10);
+    }
+
+    @Test
     void removesTheExactAmountHeld() {
         Inventory inventory = inventoryOf(gold(10), gold(20));
 
@@ -193,9 +203,21 @@ class CommodityInventoryOperatorTests {
         Inventory inventory = mock(Inventory.class);
         when(inventory.getStorageContents()).thenAnswer(invocation -> storageSlots.clone());
         when(inventory.getMaxStackSize()).thenReturn(64);
-        doAnswer(invocation -> storageSlots[invocation.<Integer>getArgument(0)] = invocation.getArgument(1))
+        when(inventory.getItem(anyInt())).thenAnswer(invocation -> storageSlots[invocation.<Integer>getArgument(0)]);
+        doAnswer(invocation -> storageSlots[invocation.<Integer>getArgument(0)] =
+                        cutToLimit(invocation.getArgument(1), inventory.getMaxStackSize()))
                 .when(inventory).setItem(anyInt(), any());
         return inventory;
+    }
+
+    // Spigot's setItem does this without reporting it.
+    private static ItemStack cutToLimit(ItemStack stack, int limit) {
+        if (stack == null || stack.getAmount() <= limit) {
+            return stack;
+        }
+        ItemStack cut = stack.clone();
+        cut.setAmount(limit);
+        return cut;
     }
 
     private static void assertStorageAmounts(Inventory inventory, int... expected) {

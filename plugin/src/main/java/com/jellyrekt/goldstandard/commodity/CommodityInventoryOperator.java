@@ -61,7 +61,7 @@ public final class CommodityInventoryOperator {
      */
     public void remove(Inventory inventory, int amount) {
         requirePositive(amount);
-        slotChangesToRemove(inventory, amount).forEach(inventory::setItem);
+        amountsLeftAfterRemoving(inventory, amount).forEach((slot, left) -> reduce(inventory, slot, left));
     }
 
     private static void requirePositive(int amount) {
@@ -70,15 +70,15 @@ public final class CommodityInventoryOperator {
         }
     }
 
-    private Map<Integer, ItemStack> slotChangesToRemove(Inventory inventory, int amount) {
+    private Map<Integer, Integer> amountsLeftAfterRemoving(Inventory inventory, int amount) {
         Commodity commodity = commoditySupplier.get();
         ItemStack[] slots = inventory.getStorageContents();
-        Map<Integer, ItemStack> changes = new HashMap<>();
+        Map<Integer, Integer> amountsLeft = new HashMap<>();
         int remaining = amount;
         for (int slot = 0; slot < slots.length && remaining > 0; slot++) {
             if (commodity.matches(slots[slot])) {
                 int taken = Math.min(remaining, slots[slot].getAmount());
-                changes.put(slot, without(slots[slot], taken));
+                amountsLeft.put(slot, slots[slot].getAmount() - taken);
                 remaining -= taken;
             }
         }
@@ -86,17 +86,16 @@ public final class CommodityInventoryOperator {
             throw new IllegalStateException(String.format(
                     "Can't remove %d of the commodity: the inventory holds %d", amount, amount - remaining));
         }
-        return changes;
+        return amountsLeft;
     }
 
-    private static ItemStack without(ItemStack stack, int taken) {
-        return taken == stack.getAmount() ? null : withAmount(stack, stack.getAmount() - taken);
-    }
-
-    private static ItemStack withAmount(ItemStack stack, int amount) {
-        ItemStack copy = stack.clone();
-        copy.setAmount(amount);
-        return copy;
+    private static void reduce(Inventory inventory, int slot, int amountLeft) {
+        if (amountLeft == 0) {
+            inventory.setItem(slot, null);
+            return;
+        }
+        // Not setItem: it cuts a stack down to the inventory's stack limit, which would destroy items.
+        inventory.getItem(slot).setAmount(amountLeft);
     }
 
     /**
@@ -140,6 +139,11 @@ public final class CommodityInventoryOperator {
     }
 
     private static ItemStack with(ItemStack slot, int added, Commodity commodity) {
-        return slot == null ? commodity.stack(added) : withAmount(slot, slot.getAmount() + added);
+        if (slot == null) {
+            return commodity.stack(added);
+        }
+        ItemStack filled = slot.clone();
+        filled.setAmount(slot.getAmount() + added);
+        return filled;
     }
 }
