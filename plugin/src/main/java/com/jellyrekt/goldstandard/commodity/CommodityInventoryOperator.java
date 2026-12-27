@@ -26,6 +26,23 @@ public final class CommodityInventoryOperator {
                 .sum();
     }
 
+    public int capacity(Inventory inventory) {
+        Commodity commodity = commoditySupplier.get();
+        return Arrays.stream(inventory.getStorageContents())
+                .mapToInt(slot -> room(slot, commodity))
+                .sum();
+    }
+
+    private static int room(ItemStack slot, Commodity commodity) {
+        if (slot == null) {
+            return commodity.maxStackSize();
+        }
+        if (!commodity.matches(slot)) {
+            return 0;
+        }
+        return Math.max(0, commodity.maxStackSize() - slot.getAmount());
+    }
+
     /**
      * Removes all of the amount or none of it. This can throw even after a successful {@link #count}, if
      * the inventory changed in between.
