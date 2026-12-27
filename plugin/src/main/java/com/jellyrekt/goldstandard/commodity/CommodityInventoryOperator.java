@@ -1,6 +1,8 @@
 package com.jellyrekt.goldstandard.commodity;
 
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -22,5 +24,51 @@ public final class CommodityInventoryOperator {
                 .filter(commoditySupplier.get()::matches)
                 .mapToInt(ItemStack::getAmount)
                 .sum();
+    }
+
+    /**
+     * Removes all of the amount or none of it. This can throw even after a successful {@link #count}, if
+     * the inventory changed in between.
+     *
+     * @throws IllegalStateException if the inventory holds less than the amount
+     * @throws IllegalArgumentException if the amount is below 1
+     */
+    public void remove(Inventory inventory, int amount) {
+        requirePositive(amount);
+        slotChangesToRemove(inventory, amount).forEach(inventory::setItem);
+    }
+
+    private static void requirePositive(int amount) {
+        if (amount < 1) {
+            throw new IllegalArgumentException(String.format("The amount must be at least 1, but is %d", amount));
+        }
+    }
+
+    private Map<Integer, ItemStack> slotChangesToRemove(Inventory inventory, int amount) {
+        Commodity commodity = commoditySupplier.get();
+        ItemStack[] slots = inventory.getStorageContents();
+        Map<Integer, ItemStack> changes = new HashMap<>();
+        int remaining = amount;
+        for (int slot = 0; slot < slots.length && remaining > 0; slot++) {
+            if (commodity.matches(slots[slot])) {
+                int taken = Math.min(remaining, slots[slot].getAmount());
+                changes.put(slot, without(slots[slot], taken));
+                remaining -= taken;
+            }
+        }
+        if (remaining > 0) {
+            throw new IllegalStateException(String.format(
+                    "Can't remove %d of the commodity: the inventory holds %d", amount, amount - remaining));
+        }
+        return changes;
+    }
+
+    private static ItemStack without(ItemStack stack, int taken) {
+        if (taken == stack.getAmount()) {
+            return null;
+        }
+        ItemStack reduced = stack.clone();
+        reduced.setAmount(stack.getAmount() - taken);
+        return reduced;
     }
 }
