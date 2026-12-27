@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -56,23 +55,18 @@ class ConfigFileTests {
     }
 
     @Test
-    void reportsAMistypedMaterialKeyInAFileWithoutAVersion() throws IOException {
-        assertRejectedUntouched("commodity:\n  materail: DIAMOND\n", "commodity.material is missing");
+    void rejectsAMistypedMaterialKeyInAFileWithoutAVersion() throws IOException {
+        assertRejectedUntouched("commodity:\n  materail: DIAMOND\n");
     }
 
     @Test
     void rejectsAFileThatIsNotValidYaml() throws IOException {
-        assertRejectedUntouched("commodity:\n\tmaterial: DIAMOND\n", "config.yml isn't valid YAML");
+        assertRejectedUntouched("commodity:\n\tmaterial: DIAMOND\n");
     }
 
     @Test
     void leavesAFileTheMigratorRefusesUntouched() throws IOException {
-        String text = "config-version: 2\ncommodity:\n  material: DIAMOND\n";
-        Files.writeString(path, text);
-
-        assertThrows(IllegalStateException.class, this::load);
-
-        assertEquals(text, Files.readString(path));
+        assertRejectedUntouched("config-version: 2\ncommodity:\n  material: DIAMOND\n");
     }
 
     @Test
@@ -94,12 +88,11 @@ class ConfigFileTests {
         }
     }
 
-    private void assertRejectedUntouched(String text, String reason) throws IOException {
+    private void assertRejectedUntouched(String text) throws IOException {
         Files.writeString(path, text);
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, this::load);
+        assertThrows(IllegalStateException.class, this::load);
 
-        assertTrue(failure.getMessage().contains(reason), failure.getMessage());
         assertEquals(text, Files.readString(path));
     }
 

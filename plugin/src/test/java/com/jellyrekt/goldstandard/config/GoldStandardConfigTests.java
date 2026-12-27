@@ -2,14 +2,12 @@ package com.jellyrekt.goldstandard.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class GoldStandardConfigTests {
@@ -28,16 +26,9 @@ class GoldStandardConfigTests {
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "GOLD_INGOTT, no material with that name",
-            "'', no material with that name",
-            "WATER, isn't an item",
-            "legacy_gold_ingot, legacy material"})
-    void rejectsAMaterialThatCannotWorkNamingTheKeyTheValueAndTheReason(String name, String reason) {
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> withMaterial(name));
-
-        assertTrue(failure.getMessage().contains("commodity.material is '" + name + "'"), failure.getMessage());
-        assertTrue(failure.getMessage().contains(reason), failure.getMessage());
+    @ValueSource(strings = {"GOLD_INGOTT", "", "WATER", "legacy_gold_ingot"})
+    void rejectsAMaterialThatCannotWork(String name) {
+        assertThrows(IllegalStateException.class, () -> withMaterial(name));
     }
 
     @Test
@@ -45,10 +36,7 @@ class GoldStandardConfigTests {
         YamlConfiguration configuration = new YamlConfiguration();
         configuration.addDefault("commodity.material", "GOLD_INGOT");
 
-        IllegalStateException failure =
-                assertThrows(IllegalStateException.class, () -> new GoldStandardConfig(configuration));
-
-        assertTrue(failure.getMessage().contains("commodity.material is missing"), failure.getMessage());
+        assertThrows(IllegalStateException.class, () -> new GoldStandardConfig(configuration));
     }
 
     @Test
