@@ -76,6 +76,14 @@ class CommodityInventoryOperatorTests {
     }
 
     @Test
+    void limitsTheCapacityToTheInventorysOwnStackLimit() {
+        Inventory inventory = inventoryOf(gold(10), gold(20), null, null);
+        when(inventory.getMaxStackSize()).thenReturn(16);
+
+        assertEquals(6 + 16 + 16, operator.capacity(inventory));
+    }
+
+    @Test
     void removesAcrossPartialStacksAndLeavesOtherItems() {
         Inventory inventory = inventoryOf(
                 gold(10), null, gold(5).named("Event Token"), gold(20), gold(30));
@@ -181,6 +189,7 @@ class CommodityInventoryOperatorTests {
     private static Inventory inventoryOf(ItemStack... storageSlots) {
         Inventory inventory = mock(Inventory.class);
         when(inventory.getStorageContents()).thenAnswer(invocation -> storageSlots.clone());
+        when(inventory.getMaxStackSize()).thenReturn(64);
         doAnswer(invocation -> storageSlots[invocation.<Integer>getArgument(0)] = invocation.getArgument(1))
                 .when(inventory).setItem(anyInt(), any());
         return inventory;
