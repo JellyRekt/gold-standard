@@ -1,12 +1,13 @@
 package com.jellyrekt.goldstandard.commodity;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
@@ -89,12 +90,13 @@ public final class CommodityInventoryOperator {
     }
 
     private static ItemStack without(ItemStack stack, int taken) {
-        if (taken == stack.getAmount()) {
-            return null;
-        }
-        ItemStack reduced = stack.clone();
-        reduced.setAmount(stack.getAmount() - taken);
-        return reduced;
+        return taken == stack.getAmount() ? null : withAmount(stack, stack.getAmount() - taken);
+    }
+
+    private static ItemStack withAmount(ItemStack stack, int amount) {
+        ItemStack copy = stack.clone();
+        copy.setAmount(amount);
+        return copy;
     }
 
     /**
@@ -106,35 +108,38 @@ public final class CommodityInventoryOperator {
      */
     public void give(Inventory inventory, int amount) {
         requirePositive(amount);
-        int capacity = capacity(inventory);
-        if (amount > capacity) {
-            throw new IllegalStateException(String.format(
-                    "Can't give %d of the commodity: the inventory has room for %d", amount, capacity));
-        }
-        int leftover = totalAmount(inventory.addItem(stacksOf(amount)).values());
-        if (leftover > 0) {
-            takeBack(inventory, amount - leftover);
-            throw new IllegalStateException(String.format(
-                    "Can't give %d of the commodity: Bukkit left over %d", amount, leftover));
-        }
+        // Not addItem: on Spigot 1.16.5 it silently drops items if the inventory's stack limit is below the item's.
+        slotChangesToGive(inventory, amount).forEach(inventory::setItem);
     }
 
-    private ItemStack[] stacksOf(int amount) {
+    private Map<Integer, ItemStack> slotChangesToGive(Inventory inventory, int amount) {
         Commodity commodity = commoditySupplier.get();
-        List<ItemStack> stacks = new ArrayList<>();
-        for (int remaining = amount; remaining > 0; remaining -= commodity.maxStackSize()) {
-            stacks.add(commodity.stack(Math.min(remaining, commodity.maxStackSize())));
+        int stackLimit = stackLimit(inventory, commodity);
+        ItemStack[] slots = inventory.getStorageContents();
+        Map<Integer, ItemStack> changes = new HashMap<>();
+        int remaining = amount;
+        for (int slot : occupiedSlotsFirst(slots)) {
+            int added = Math.min(remaining, room(slots[slot], commodity, stackLimit));
+            if (added > 0) {
+                changes.put(slot, with(slots[slot], added, commodity));
+                remaining -= added;
+            }
         }
-        return stacks.toArray(new ItemStack[0]);
+        if (remaining > 0) {
+            throw new IllegalStateException(String.format(
+                    "Can't give %d of the commodity: the inventory has room for %d", amount, amount - remaining));
+        }
+        return changes;
     }
 
-    private static int totalAmount(Collection<ItemStack> stacks) {
-        return stacks.stream().mapToInt(ItemStack::getAmount).sum();
+    private static List<Integer> occupiedSlotsFirst(ItemStack[] slots) {
+        return IntStream.range(0, slots.length)
+                .boxed()
+                .sorted(Comparator.comparing(slot -> slots[slot] == null))
+                .collect(Collectors.toList());
     }
 
-    private void takeBack(Inventory inventory, int added) {
-        if (added > 0) {
-            remove(inventory, added);
-        }
+    private static ItemStack with(ItemStack slot, int added, Commodity commodity) {
+        return slot == null ? commodity.stack(added) : withAmount(slot, slot.getAmount() + added);
     }
 }
