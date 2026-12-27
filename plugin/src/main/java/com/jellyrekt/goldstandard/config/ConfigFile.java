@@ -1,11 +1,13 @@
 package com.jellyrekt.goldstandard.config;
 
 import com.jellyrekt.configuration.migration.ConfigMigrator;
+import com.jellyrekt.storage.configuration.file.FileConfigurationProvider;
+import com.jellyrekt.storage.configuration.file.yaml.YamlConfigurationProvider;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import org.bukkit.configuration.Configuration;
 import org.bukkit.configuration.InvalidConfigurationException;
-import org.bukkit.configuration.file.YamlConfiguration;
 
 public final class ConfigFile {
 
@@ -27,37 +29,35 @@ public final class ConfigFile {
      * valid, because saving loses the administrator's comments on older servers.
      */
     public GoldStandardConfig load() {
-        YamlConfiguration configuration = read();
-        boolean migrated = migrate(configuration);
-        GoldStandardConfig config = new GoldStandardConfig(configuration);
+        FileConfigurationProvider provider = read();
+        boolean migrated = migrate(provider.getFileConfiguration());
+        GoldStandardConfig config = new GoldStandardConfig(provider);
+        config.validate();
         if (migrated) {
-            save(configuration);
+            save(provider);
         }
         return config;
     }
 
-    // JavaPlugin.getConfig() logs a parse error and returns an empty config, which would hide the error.
-    private YamlConfiguration read() {
-        YamlConfiguration configuration = new YamlConfiguration();
+    private FileConfigurationProvider read() {
         try {
-            configuration.load(file);
+            return new YamlConfigurationProvider(file.getParentFile(), file.getName());
         } catch (InvalidConfigurationException ex) {
             throw new IllegalStateException(String.format("%s isn't valid YAML", file), ex);
         } catch (IOException ex) {
             throw new UncheckedIOException(String.format("%s can't be read", file), ex);
         }
-        return configuration;
     }
 
-    private boolean migrate(YamlConfiguration configuration) {
+    private boolean migrate(Configuration configuration) {
         int versionBefore = configuration.getInt(VERSION_KEY);
         MIGRATOR.migrate(configuration);
         return configuration.getInt(VERSION_KEY) != versionBefore;
     }
 
-    private void save(YamlConfiguration configuration) {
+    private void save(FileConfigurationProvider provider) {
         try {
-            configuration.save(file);
+            provider.save();
         } catch (IOException ex) {
             throw new UncheckedIOException(String.format("%s can't be saved after its migration", file), ex);
         }
