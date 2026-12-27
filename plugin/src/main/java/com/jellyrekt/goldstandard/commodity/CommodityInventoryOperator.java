@@ -31,19 +31,24 @@ public final class CommodityInventoryOperator {
 
     public int capacity(Inventory inventory) {
         Commodity commodity = commoditySupplier.get();
+        int stackLimit = stackLimit(inventory, commodity);
         return Arrays.stream(inventory.getStorageContents())
-                .mapToInt(slot -> room(slot, commodity))
+                .mapToInt(slot -> room(slot, commodity, stackLimit))
                 .sum();
     }
 
-    private static int room(ItemStack slot, Commodity commodity) {
+    private static int stackLimit(Inventory inventory, Commodity commodity) {
+        return Math.min(inventory.getMaxStackSize(), commodity.maxStackSize());
+    }
+
+    private static int room(ItemStack slot, Commodity commodity, int stackLimit) {
         if (slot == null) {
-            return commodity.maxStackSize();
+            return stackLimit;
         }
         if (!commodity.matches(slot)) {
             return 0;
         }
-        return Math.max(0, commodity.maxStackSize() - slot.getAmount());
+        return Math.max(0, stackLimit - slot.getAmount());
     }
 
     /**
