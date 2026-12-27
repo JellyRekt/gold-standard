@@ -1,7 +1,10 @@
 package com.jellyrekt.goldstandard.commodity;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.bukkit.inventory.Inventory;
@@ -87,5 +90,46 @@ public final class CommodityInventoryOperator {
         ItemStack reduced = stack.clone();
         reduced.setAmount(stack.getAmount() - taken);
         return reduced;
+    }
+
+    /**
+     * Gives all of the amount or none of it. This can throw even after a successful {@link #capacity}, if
+     * the inventory changed in between.
+     *
+     * @throws IllegalStateException if the inventory can't take the whole amount
+     * @throws IllegalArgumentException if the amount is below 1
+     */
+    public void give(Inventory inventory, int amount) {
+        requirePositive(amount);
+        int capacity = capacity(inventory);
+        if (amount > capacity) {
+            throw new IllegalStateException(String.format(
+                    "Can't give %d of the commodity: the inventory has room for %d", amount, capacity));
+        }
+        int leftover = totalAmount(inventory.addItem(stacksOf(amount)).values());
+        if (leftover > 0) {
+            takeBack(inventory, amount - leftover);
+            throw new IllegalStateException(String.format(
+                    "Can't give %d of the commodity: Bukkit left over %d", amount, leftover));
+        }
+    }
+
+    private ItemStack[] stacksOf(int amount) {
+        Commodity commodity = commoditySupplier.get();
+        List<ItemStack> stacks = new ArrayList<>();
+        for (int remaining = amount; remaining > 0; remaining -= commodity.maxStackSize()) {
+            stacks.add(commodity.stack(Math.min(remaining, commodity.maxStackSize())));
+        }
+        return stacks.toArray(new ItemStack[0]);
+    }
+
+    private static int totalAmount(Collection<ItemStack> stacks) {
+        return stacks.stream().mapToInt(ItemStack::getAmount).sum();
+    }
+
+    private void takeBack(Inventory inventory, int added) {
+        if (added > 0) {
+            remove(inventory, added);
+        }
     }
 }
