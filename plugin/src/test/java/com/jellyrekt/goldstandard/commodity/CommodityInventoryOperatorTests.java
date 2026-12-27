@@ -41,6 +41,37 @@ class CommodityInventoryOperatorTests {
     }
 
     @Test
+    void hasCapacityInPartialMatchingStacksAndEmptySlots() {
+        Inventory inventory = inventoryOf(
+                gold(10), null, gold(5).named("Event Token"), new TestItemStack(Material.IRON_INGOT, 7), gold(64));
+
+        assertEquals(54 + 64, operator.capacity(inventory));
+    }
+
+    @Test
+    void hasNoCapacityInAFullInventory() {
+        Inventory inventory = inventoryOf(gold(64), new TestItemStack(Material.IRON_INGOT, 1));
+
+        assertEquals(0, operator.capacity(inventory));
+    }
+
+    @Test
+    void hasCapacityForOneUnstackableItemPerEmptySlot() {
+        commodity = new Commodity(new TestItemStack(Material.GOLDEN_SWORD, 1));
+        Inventory inventory = inventoryOf(new TestItemStack(Material.GOLDEN_SWORD, 1), null, null);
+
+        assertEquals(2, operator.capacity(inventory));
+    }
+
+    @Test
+    void doesNotLetAStackOverTheLimitReduceTheCapacity() {
+        commodity = new Commodity(gold(1).withMaxStackSize(16));
+        Inventory inventory = inventoryOf(gold(64).withMaxStackSize(16), null);
+
+        assertEquals(16, operator.capacity(inventory));
+    }
+
+    @Test
     void removesAcrossPartialStacksAndLeavesOtherItems() {
         Inventory inventory = inventoryOf(
                 gold(10), null, gold(5).named("Event Token"), gold(20), gold(30));
