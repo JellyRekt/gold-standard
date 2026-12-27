@@ -1,13 +1,21 @@
 package com.jellyrekt.goldstandard.commodity;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Arrays;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CommodityInventoryOperatorTests {
 
@@ -32,6 +40,44 @@ class CommodityInventoryOperatorTests {
         assertEquals(7, operator.count(inventory));
     }
 
+    @Test
+    void removesAcrossPartialStacksAndLeavesOtherItems() {
+        Inventory inventory = inventoryOf(
+                gold(10), null, gold(5).named("Event Token"), gold(20), gold(30));
+
+        operator.remove(inventory, 25);
+
+        assertStorageAmounts(inventory, 0, 0, 5, 5, 30);
+    }
+
+    @Test
+    void removesTheExactAmountHeld() {
+        Inventory inventory = inventoryOf(gold(10), gold(20));
+
+        operator.remove(inventory, 30);
+
+        assertArrayEquals(new ItemStack[] {null, null}, inventory.getStorageContents());
+    }
+
+    @Test
+    void removesNothingWhenTooFewAreHeld() {
+        Inventory inventory = inventoryOf(gold(10), gold(5).named("Event Token"), gold(20));
+
+        assertThrows(IllegalStateException.class, () -> operator.remove(inventory, 31));
+
+        assertStorageAmounts(inventory, 10, 5, 20);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void refusesToRemoveLessThanOne(int amount) {
+        Inventory inventory = inventoryOf(gold(10));
+
+        assertThrows(IllegalArgumentException.class, () -> operator.remove(inventory, amount));
+
+        assertStorageAmounts(inventory, 10);
+    }
+
     private static TestItemStack gold(int amount) {
         return new TestItemStack(Material.GOLD_INGOT, amount);
     }
@@ -39,6 +85,14 @@ class CommodityInventoryOperatorTests {
     private static Inventory inventoryOf(ItemStack... storageSlots) {
         Inventory inventory = mock(Inventory.class);
         when(inventory.getStorageContents()).thenAnswer(invocation -> storageSlots.clone());
+        doAnswer(invocation -> storageSlots[invocation.<Integer>getArgument(0)] = invocation.getArgument(1))
+                .when(inventory).setItem(anyInt(), any());
         return inventory;
+    }
+
+    private static void assertStorageAmounts(Inventory inventory, int... expected) {
+        assertArrayEquals(expected, Arrays.stream(inventory.getStorageContents())
+                .mapToInt(stack -> stack == null ? 0 : stack.getAmount())
+                .toArray());
     }
 }
