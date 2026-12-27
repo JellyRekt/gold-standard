@@ -36,7 +36,7 @@ public final class GoldStandard extends JavaPlugin {
 
     private void registerEconomyPresenceCheck(GoldStandardConfig config) {
         EconomyLookup economyLookup =
-                new EconomyLookup(getServer().getServicesManager(), getName(), config.currency());
+                new EconomyLookup(getServer().getServicesManager(), getName(), config);
         getServer().getPluginManager().registerEvents(new EconomyPresenceCheck(economyLookup, this), this);
     }
 }

@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.jellyrekt.goldstandard.config.GoldStandardConfig;
+import com.jellyrekt.storage.configuration.file.FileConfigurationProvider;
+import com.jellyrekt.storage.configuration.file.yaml.StringYamlConfigurationProvider;
 import java.util.Optional;
 import net.milkbowl.vault2.economy.Economy;
 import org.bukkit.plugin.ServicesManager;
@@ -17,16 +20,18 @@ class EconomyLookupTests {
     private static final String PLUGIN_NAME = "GoldStandard";
 
     private ServicesManager services;
+    private FileConfigurationProvider configuration;
+    private EconomyLookup lookup;
 
     @BeforeEach
     void setUp() {
         services = mock(ServicesManager.class);
+        configuration = new StringYamlConfigurationProvider("");
+        lookup = new EconomyLookup(services, PLUGIN_NAME, new GoldStandardConfig(configuration));
     }
 
     @Test
     void findsNothingWithoutAProvider() {
-        EconomyLookup lookup = new EconomyLookup(services, PLUGIN_NAME, Optional.empty());
-
         assertTrue(lookup.economy().isEmpty());
     }
 
@@ -35,7 +40,6 @@ class EconomyLookupTests {
         Economy first = mock(Economy.class);
         Economy replacement = mock(Economy.class);
         when(services.load(Economy.class)).thenReturn(null, first, replacement);
-        EconomyLookup lookup = new EconomyLookup(services, PLUGIN_NAME, Optional.empty());
 
         assertTrue(lookup.economy().isEmpty());
         assertSame(first, lookup.economy().orElseThrow());
@@ -43,11 +47,11 @@ class EconomyLookupTests {
     }
 
     @Test
-    void usesTheConfiguredCurrencyWhenTheProviderHasIt() {
+    void usesTheCurrentlyConfiguredCurrencyWhenTheProviderHasIt() {
         Economy economy = mock(Economy.class);
         when(economy.hasCurrency("Gold")).thenReturn(true);
         when(economy.getDefaultCurrency(PLUGIN_NAME)).thenReturn("Dollar");
-        EconomyLookup lookup = new EconomyLookup(services, PLUGIN_NAME, Optional.of("Gold"));
+        configuration.getFileConfiguration().set("currency", "Gold");
 
         assertEquals(Optional.of("Gold"), lookup.currency(economy));
     }
@@ -57,7 +61,7 @@ class EconomyLookupTests {
         Economy economy = mock(Economy.class);
         when(economy.hasCurrency("Gold")).thenReturn(false);
         when(economy.getDefaultCurrency(PLUGIN_NAME)).thenReturn("Dollar");
-        EconomyLookup lookup = new EconomyLookup(services, PLUGIN_NAME, Optional.of("Gold"));
+        configuration.getFileConfiguration().set("currency", "Gold");
 
         assertEquals(Optional.empty(), lookup.currency(economy));
     }
@@ -66,7 +70,6 @@ class EconomyLookupTests {
     void usesTheProvidersDefaultCurrencyForGoldStandardWhenNoneIsConfigured() {
         Economy economy = mock(Economy.class);
         when(economy.getDefaultCurrency(PLUGIN_NAME)).thenReturn("Dollar");
-        EconomyLookup lookup = new EconomyLookup(services, PLUGIN_NAME, Optional.empty());
 
         assertEquals(Optional.of("Dollar"), lookup.currency(economy));
     }

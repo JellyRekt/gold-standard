@@ -9,7 +9,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.Optional;
+import com.jellyrekt.goldstandard.config.GoldStandardConfig;
+import com.jellyrekt.storage.configuration.file.FileConfigurationProvider;
+import com.jellyrekt.storage.configuration.file.yaml.StringYamlConfigurationProvider;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.milkbowl.vault2.economy.Economy;
@@ -26,6 +28,7 @@ class EconomyPresenceCheckTests {
     private Plugin plugin;
     private PluginManager pluginManager;
     private ServicesManager services;
+    private FileConfigurationProvider configuration;
     private Logger logger;
     private EconomyPresenceCheck check;
 
@@ -34,12 +37,14 @@ class EconomyPresenceCheckTests {
         plugin = mock(Plugin.class);
         pluginManager = mock(PluginManager.class);
         services = mock(ServicesManager.class);
+        configuration = new StringYamlConfigurationProvider("");
         logger = mock(Logger.class);
         Server server = mock(Server.class);
         when(plugin.getServer()).thenReturn(server);
         when(server.getPluginManager()).thenReturn(pluginManager);
         when(plugin.getLogger()).thenReturn(logger);
-        check = new EconomyPresenceCheck(new EconomyLookup(services, "GoldStandard", Optional.empty()), plugin);
+        EconomyLookup lookup = new EconomyLookup(services, "GoldStandard", new GoldStandardConfig(configuration));
+        check = new EconomyPresenceCheck(lookup, plugin);
     }
 
     @Test
@@ -57,10 +62,9 @@ class EconomyPresenceCheckTests {
         Economy economy = mock(Economy.class);
         when(economy.hasCurrency("Gold")).thenReturn(false);
         when(services.load(Economy.class)).thenReturn(economy);
-        EconomyPresenceCheck withCurrency =
-                new EconomyPresenceCheck(new EconomyLookup(services, "GoldStandard", Optional.of("Gold")), plugin);
+        configuration.getFileConfiguration().set("currency", "Gold");
 
-        withCurrency.onServerLoad(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
+        check.onServerLoad(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
 
         verify(logger).log(eq(Level.WARNING), argThat((String message) -> message.contains("Gold")));
         verify(pluginManager, never()).disablePlugin(any());
@@ -71,10 +75,9 @@ class EconomyPresenceCheckTests {
         Economy economy = mock(Economy.class);
         when(economy.hasCurrency("Gold")).thenReturn(true);
         when(services.load(Economy.class)).thenReturn(economy);
-        EconomyPresenceCheck withCurrency =
-                new EconomyPresenceCheck(new EconomyLookup(services, "GoldStandard", Optional.of("Gold")), plugin);
+        configuration.getFileConfiguration().set("currency", "Gold");
 
-        withCurrency.onServerLoad(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
+        check.onServerLoad(new ServerLoadEvent(ServerLoadEvent.LoadType.STARTUP));
 
         verify(logger, never()).log(any(Level.class), anyString());
         verify(pluginManager, never()).disablePlugin(any());

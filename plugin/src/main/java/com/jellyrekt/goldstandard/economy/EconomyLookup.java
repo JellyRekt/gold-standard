@@ -1,5 +1,6 @@
 package com.jellyrekt.goldstandard.economy;
 
+import com.jellyrekt.goldstandard.config.GoldStandardConfig;
 import java.util.Optional;
 import net.milkbowl.vault2.economy.Economy;
 import org.bukkit.plugin.ServicesManager;
@@ -12,12 +13,12 @@ public final class EconomyLookup {
 
     private final ServicesManager services;
     private final String pluginName;
-    private final Optional<String> configuredCurrency;
+    private final GoldStandardConfig config;
 
-    public EconomyLookup(ServicesManager services, String pluginName, Optional<String> configuredCurrency) {
+    public EconomyLookup(ServicesManager services, String pluginName, GoldStandardConfig config) {
         this.services = services;
         this.pluginName = pluginName;
-        this.configuredCurrency = configuredCurrency;
+        this.config = config;
     }
 
     public Optional<Economy> economy() {
@@ -25,7 +26,7 @@ public final class EconomyLookup {
     }
 
     public Optional<String> configuredCurrency() {
-        return configuredCurrency;
+        return config.currency();
     }
 
     /**
@@ -34,6 +35,7 @@ public final class EconomyLookup {
      * so GoldStandard doesn't handle a currency the administrator didn't choose.
      */
     public Optional<String> currency(Economy economy) {
+        Optional<String> configuredCurrency = configuredCurrency();
         if (configuredCurrency.isPresent()) {
             return configuredCurrency.filter(economy::hasCurrency);
         }
