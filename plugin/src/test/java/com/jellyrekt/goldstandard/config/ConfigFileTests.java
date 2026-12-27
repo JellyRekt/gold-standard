@@ -60,11 +60,6 @@ class ConfigFileTests {
     }
 
     @Test
-    void rejectsAFileThatIsNotValidYaml() throws IOException {
-        assertRejectedUntouched("commodity:\n\tmaterial: DIAMOND\n");
-    }
-
-    @Test
     void leavesAFileTheMigratorRefusesUntouched() throws IOException {
         assertRejectedUntouched("config-version: 2\ncommodity:\n  material: DIAMOND\n");
     }

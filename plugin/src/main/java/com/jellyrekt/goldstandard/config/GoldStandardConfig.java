@@ -1,33 +1,26 @@
 package com.jellyrekt.goldstandard.config;
 
+import com.jellyrekt.storage.configuration.file.FileConfigurationProvider;
+import com.jellyrekt.storage.configuration.file.FileConfigurationStorage;
 import java.util.Locale;
 import java.util.Optional;
 import org.bukkit.Material;
-import org.bukkit.configuration.Configuration;
 
-public final class GoldStandardConfig {
+public final class GoldStandardConfig extends FileConfigurationStorage {
 
     private static final String MATERIAL_KEY = "commodity.material";
     private static final String CURRENCY_KEY = "currency";
 
-    private final Material commodityMaterial;
-    private final Optional<String> currency;
+    public GoldStandardConfig(FileConfigurationProvider provider) {
+        super(provider);
+    }
 
-    public GoldStandardConfig(Configuration configuration) {
-        this.commodityMaterial = readCommodityMaterial(configuration);
-        this.currency = readCurrency(configuration);
+    void validate() {
+        commodityMaterial();
     }
 
     public Material commodityMaterial() {
-        return commodityMaterial;
-    }
-
-    public Optional<String> currency() {
-        return currency;
-    }
-
-    private static Material readCommodityMaterial(Configuration configuration) {
-        String name = configuration.getString(MATERIAL_KEY, null);
+        String name = getFileConfiguration().getString(MATERIAL_KEY, null);
         if (name == null) {
             throw new IllegalStateException(String.format(
                     "%s is missing. Set it to the item behind the economy, such as GOLD_INGOT", MATERIAL_KEY));
@@ -45,12 +38,12 @@ public final class GoldStandardConfig {
         return material;
     }
 
-    private static IllegalStateException invalidMaterial(String name, String reason) {
-        return new IllegalStateException(String.format("%s is '%s', but %s", MATERIAL_KEY, name, reason));
+    public Optional<String> currency() {
+        return Optional.ofNullable(getFileConfiguration().getString(CURRENCY_KEY, null))
+                .filter(currency -> !currency.isBlank());
     }
 
-    private static Optional<String> readCurrency(Configuration configuration) {
-        return Optional.ofNullable(configuration.getString(CURRENCY_KEY, null))
-                .filter(currency -> !currency.isBlank());
+    private static IllegalStateException invalidMaterial(String name, String reason) {
+        return new IllegalStateException(String.format("%s is '%s', but %s", MATERIAL_KEY, name, reason));
     }
 }
