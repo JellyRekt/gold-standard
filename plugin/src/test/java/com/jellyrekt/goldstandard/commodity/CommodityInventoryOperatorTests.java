@@ -7,15 +7,19 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 
 class CommodityInventoryOperatorTests {
 
@@ -109,6 +113,67 @@ class CommodityInventoryOperatorTests {
         assertStorageAmounts(inventory, 10);
     }
 
+    @Test
+    void givesAcrossSeveralStacksWithinTheItemsLimit() {
+        commodity = new Commodity(gold(1).withMaxStackSize(16));
+        Inventory inventory = inventoryOf(null, null, null, null);
+
+        operator.give(inventory, 40);
+
+        assertArrayEquals(new int[] {16, 16, 8}, amounts(stacksAddedTo(inventory)));
+    }
+
+    @Test
+    void givesAnAmountThatFitsExactly() {
+        Inventory inventory = inventoryOf(gold(10), null);
+
+        operator.give(inventory, 54 + 64);
+
+        assertEquals(54 + 64, Arrays.stream(amounts(stacksAddedTo(inventory))).sum());
+    }
+
+    @Test
+    void givesNothingWhenTheAmountDoesNotFit() {
+        Inventory inventory = inventoryOf(gold(10), null);
+
+        assertThrows(IllegalStateException.class, () -> operator.give(inventory, 54 + 64 + 1));
+
+        verify(inventory, never()).addItem(any(ItemStack[].class));
+    }
+
+    @Test
+    void takesBackWhatItAddedWhenBukkitReportsLeftovers() {
+        Inventory inventory = inventoryOf(gold(10), null);
+        when(inventory.addItem(any(ItemStack[].class))).thenAnswer(invocation -> {
+            inventory.setItem(1, gold(20));
+            return leftovers(gold(3), gold(7));
+        });
+
+        assertThrows(IllegalStateException.class, () -> operator.give(inventory, 30));
+
+        assertEquals(10, operator.count(inventory));
+    }
+
+    @Test
+    void reportsAnUnfinishedGiveWhenBukkitAddsNothing() {
+        Inventory inventory = inventoryOf(gold(10), null);
+        when(inventory.addItem(any(ItemStack[].class))).thenReturn(leftovers(gold(30)));
+
+        assertThrows(IllegalStateException.class, () -> operator.give(inventory, 30));
+
+        assertStorageAmounts(inventory, 10, 0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void refusesToGiveLessThanOne(int amount) {
+        Inventory inventory = inventoryOf(gold(10), null);
+
+        assertThrows(IllegalArgumentException.class, () -> operator.give(inventory, amount));
+
+        verify(inventory, never()).addItem(any(ItemStack[].class));
+    }
+
     private static TestItemStack gold(int amount) {
         return new TestItemStack(Material.GOLD_INGOT, amount);
     }
@@ -121,9 +186,27 @@ class CommodityInventoryOperatorTests {
         return inventory;
     }
 
+    private static HashMap<Integer, ItemStack> leftovers(ItemStack... stacks) {
+        HashMap<Integer, ItemStack> leftovers = new HashMap<>();
+        for (int index = 0; index < stacks.length; index++) {
+            leftovers.put(index, stacks[index]);
+        }
+        return leftovers;
+    }
+
+    private static ItemStack[] stacksAddedTo(Inventory inventory) {
+        ArgumentCaptor<ItemStack[]> added = ArgumentCaptor.forClass(ItemStack[].class);
+        verify(inventory).addItem(added.capture());
+        return added.getValue();
+    }
+
     private static void assertStorageAmounts(Inventory inventory, int... expected) {
-        assertArrayEquals(expected, Arrays.stream(inventory.getStorageContents())
+        assertArrayEquals(expected, amounts(inventory.getStorageContents()));
+    }
+
+    private static int[] amounts(ItemStack[] stacks) {
+        return Arrays.stream(stacks)
                 .mapToInt(stack -> stack == null ? 0 : stack.getAmount())
-                .toArray());
+                .toArray();
     }
 }
