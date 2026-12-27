@@ -32,6 +32,16 @@
         </dependency>
 
         <dependency>
+            <groupId>com.jellyrekt.storage</groupId>
+            <artifactId>file-configuration-storage</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.jellyrekt.storage</groupId>
+            <artifactId>file-configuration-storage-test</artifactId>
+        </dependency>
+
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
         </dependency>
@@ -66,6 +76,10 @@
                                 <relocation>
                                     <pattern>com.jellyrekt.configuration.migration</pattern>
                                     <shadedPattern>com.jellyrekt.goldstandard.libs.configmigration</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>com.jellyrekt.storage</pattern>
+                                    <shadedPattern>com.jellyrekt.goldstandard.libs.storage</shadedPattern>
                                 </relocation>
                             </relocations>
                         </configuration>
