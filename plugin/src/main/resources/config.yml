@@ -6,3 +6,7 @@ commodity:
 
 # The economy provider's currency to use. Leave this out to use its default.
 # currency: gold
+
+# The world to address accounts in, for a provider with per-world balances. Leave this out to use
+# each player's current world.
+# world: world
