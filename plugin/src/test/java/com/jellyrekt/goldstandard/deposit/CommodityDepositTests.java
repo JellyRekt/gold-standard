@@ -1,0 +1,122 @@
+package com.jellyrekt.goldstandard.deposit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.jellyrekt.goldstandard.commodity.Commodity;
+import com.jellyrekt.goldstandard.commodity.CommodityInventoryOperator;
+import com.jellyrekt.goldstandard.commodity.CurrentCommodity;
+import com.jellyrekt.goldstandard.commodity.TestInventory;
+import com.jellyrekt.goldstandard.commodity.TestItemStack;
+import com.jellyrekt.goldstandard.config.GoldStandardConfig;
+import com.jellyrekt.goldstandard.economy.EconomyLookup;
+import com.jellyrekt.storage.configuration.file.yaml.StringYamlConfigurationProvider;
+import java.math.BigDecimal;
+import java.util.UUID;
+import net.milkbowl.vault2.economy.Economy;
+import net.milkbowl.vault2.economy.EconomyResponse;
+import net.milkbowl.vault2.economy.EconomyResponse.ResponseType;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.plugin.ServicesManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.stubbing.OngoingStubbing;
+
+class CommodityDepositTests {
+
+    private static final String PLUGIN_NAME = "GoldStandard";
+    private static final String CURRENCY = "Gold";
+    private static final String PLAYER_WORLD = "world";
+    private static final UUID PLAYER_ID = UUID.randomUUID();
+
+    private StringYamlConfigurationProvider provider;
+    private GoldStandardConfig config;
+    private ServicesManager services;
+    private Economy economy;
+    private CurrentCommodity currentCommodity;
+    private CommodityInventoryOperator operator;
+    private CommodityDeposit deposit;
+
+    @BeforeEach
+    void setUp() {
+        provider = new StringYamlConfigurationProvider("commodity:\n  material: GOLD_INGOT\n");
+        config = new GoldStandardConfig(provider);
+        services = mock(ServicesManager.class);
+        economy = mock(Economy.class);
+        when(services.load(Economy.class)).thenReturn(economy);
+        when(economy.getDefaultCurrency(PLUGIN_NAME)).thenReturn(CURRENCY);
+        when(economy.hasAccount(any(UUID.class), anyString())).thenReturn(true);
+        currentCommodity = mock(CurrentCommodity.class);
+        when(currentCommodity.get()).thenReturn(new Commodity(gold(1)));
+        operator = new CommodityInventoryOperator(currentCommodity::get);
+        deposit = new CommodityDeposit(
+                new EconomyLookup(services, PLUGIN_NAME, config), config, PLUGIN_NAME, currentCommodity, operator);
+    }
+
+    @Test
+    void takesTheItemsAndAddsTheAmountToTheBalance() {
+        Player player = playerHolding(gold(10));
+        whenDepositing(4).thenReturn(accepted(14));
+
+        DepositResult result = deposit.deposit(player, 4);
+
+        assertEquals(DepositResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(BigDecimal.valueOf(14), result.balance());
+        assertEquals(6, operator.count(player.getInventory()));
+    }
+
+    @Test
+    void recordsTheCommodityBeforeTakingTheItems() {
+        Player player = playerHolding(gold(10));
+        whenDepositing(4).thenReturn(accepted(14));
+
+        deposit.deposit(player, 4);
+
+        verify(currentCommodity).record();
+    }
+
+    @Test
+    void leavesTheItemsWhenTheCommodityCannotBeRecorded() {
+        Player player = playerHolding(gold(10));
+        doThrow(new IllegalStateException("no disk")).when(currentCommodity).record();
+
+        DepositResult result = deposit.deposit(player, 4);
+
+        assertEquals(DepositResult.Outcome.COMMODITY_NOT_RECORDED, result.outcome());
+        assertEquals(10, operator.count(player.getInventory()));
+        verify(economy, never()).deposit(anyString(), any(), anyString(), anyString(), any());
+    }
+
+    private OngoingStubbing<EconomyResponse> whenDepositing(int amount) {
+        return when(economy.deposit(PLUGIN_NAME, PLAYER_ID, PLAYER_WORLD, CURRENCY, BigDecimal.valueOf(amount)));
+    }
+
+    private static EconomyResponse accepted(int balance) {
+        return new EconomyResponse(BigDecimal.ONE, BigDecimal.valueOf(balance), ResponseType.SUCCESS, "");
+    }
+
+    private static Player playerHolding(TestItemStack... storageSlots) {
+        Player player = mock(Player.class);
+        PlayerInventory inventory = TestInventory.playerInventoryOf(storageSlots);
+        when(player.getInventory()).thenReturn(inventory);
+        when(player.getUniqueId()).thenReturn(PLAYER_ID);
+        when(player.getName()).thenReturn("Steve");
+        World world = mock(World.class);
+        when(world.getName()).thenReturn(PLAYER_WORLD);
+        when(player.getWorld()).thenReturn(world);
+        return player;
+    }
+
+    private static TestItemStack gold(int amount) {
+        return new TestItemStack(Material.GOLD_INGOT, amount);
+    }
+}
