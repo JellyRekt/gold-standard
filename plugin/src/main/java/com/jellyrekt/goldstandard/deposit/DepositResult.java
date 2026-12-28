@@ -9,6 +9,8 @@ public final class DepositResult {
         SUCCESS,
         INVALID_AMOUNT,
         NOT_ENOUGH_ITEMS,
+        ECONOMY_UNAVAILABLE,
+        CURRENCY_UNAVAILABLE,
         COMMODITY_NOT_RECORDED
     }
 
@@ -32,6 +34,14 @@ public final class DepositResult {
 
     public static DepositResult notEnoughItems(int held) {
         return new DepositResult(Outcome.NOT_ENOUGH_ITEMS, null, held);
+    }
+
+    public static DepositResult economyUnavailable() {
+        return new DepositResult(Outcome.ECONOMY_UNAVAILABLE, null, 0);
+    }
+
+    public static DepositResult currencyUnavailable() {
+        return new DepositResult(Outcome.CURRENCY_UNAVAILABLE, null, 0);
     }
 
     public static DepositResult commodityNotRecorded() {

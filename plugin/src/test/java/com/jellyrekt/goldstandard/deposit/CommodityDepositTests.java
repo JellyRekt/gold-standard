@@ -18,7 +18,13 @@ import com.jellyrekt.goldstandard.config.GoldStandardConfig;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import com.jellyrekt.storage.configuration.file.yaml.StringYamlConfigurationProvider;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import net.milkbowl.vault2.economy.Economy;
 import net.milkbowl.vault2.economy.EconomyResponse;
 import net.milkbowl.vault2.economy.EconomyResponse.ResponseType;
@@ -47,6 +53,7 @@ class CommodityDepositTests {
     private CurrentCommodity currentCommodity;
     private CommodityInventoryOperator operator;
     private CommodityDeposit deposit;
+    private final List<LogRecord> logged = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -61,7 +68,11 @@ class CommodityDepositTests {
         when(currentCommodity.get()).thenReturn(new Commodity(gold(1)));
         operator = new CommodityInventoryOperator(currentCommodity::get);
         deposit = new CommodityDeposit(
-                new EconomyLookup(services, PLUGIN_NAME, config), config, PLUGIN_NAME, currentCommodity, operator);
+                new EconomyLookup(services, PLUGIN_NAME, config),
+                config,
+                currentCommodity,
+                operator,
+                capturingLogger());
     }
 
     @Test
@@ -95,6 +106,8 @@ class CommodityDepositTests {
 
         assertEquals(DepositResult.Outcome.COMMODITY_NOT_RECORDED, result.outcome());
         assertEquals(10, operator.count(player.getInventory()));
+        assertLogged(Level.SEVERE);
+        assertEquals("no disk", logged.get(0).getThrown().getMessage());
         verifyNothingWasDeposited();
     }
 
@@ -122,6 +135,58 @@ class CommodityDepositTests {
         assertEquals(5, operator.count(player.getInventory()));
         verify(currentCommodity, never()).record();
         verifyNothingWasDeposited();
+    }
+
+    @Test
+    void rejectsADepositWithNoEconomyProvider() {
+        when(services.load(Economy.class)).thenReturn(null);
+        Player player = playerHolding(gold(10));
+
+        DepositResult result = deposit.deposit(player, 4);
+
+        assertEquals(DepositResult.Outcome.ECONOMY_UNAVAILABLE, result.outcome());
+        assertEquals(10, operator.count(player.getInventory()));
+        verify(currentCommodity, never()).record();
+        assertLogged(Level.SEVERE);
+    }
+
+    @Test
+    void rejectsADepositWhenTheProviderLacksTheConfiguredCurrency() {
+        provider.getFileConfiguration().set("currency", "Doubloon");
+        Player player = playerHolding(gold(10));
+
+        DepositResult result = deposit.deposit(player, 4);
+
+        assertEquals(DepositResult.Outcome.CURRENCY_UNAVAILABLE, result.outcome());
+        assertEquals(10, operator.count(player.getInventory()));
+        verify(currentCommodity, never()).record();
+        verifyNothingWasDeposited();
+        assertLogged(Level.SEVERE);
+    }
+
+    private void assertLogged(Level level) {
+        assertEquals(1, logged.size());
+        assertEquals(level, logged.get(0).getLevel());
+    }
+
+    private Logger capturingLogger() {
+        Logger logger = Logger.getLogger(getClass().getName() + "." + UUID.randomUUID());
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                logged.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        return logger;
     }
 
     private void verifyNothingWasDeposited() {

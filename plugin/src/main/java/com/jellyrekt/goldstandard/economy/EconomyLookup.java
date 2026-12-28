@@ -21,6 +21,10 @@ public final class EconomyLookup {
         this.config = config;
     }
 
+    public String pluginName() {
+        return pluginName;
+    }
+
     public Optional<Economy> economy() {
         return Optional.ofNullable(services.load(Economy.class));
     }
