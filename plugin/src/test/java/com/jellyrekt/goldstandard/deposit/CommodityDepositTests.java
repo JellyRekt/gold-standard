@@ -29,6 +29,8 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.ServicesManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.stubbing.OngoingStubbing;
 
 class CommodityDepositTests {
@@ -93,6 +95,36 @@ class CommodityDepositTests {
 
         assertEquals(DepositResult.Outcome.COMMODITY_NOT_RECORDED, result.outcome());
         assertEquals(10, operator.count(player.getInventory()));
+        verifyNothingWasDeposited();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, -64})
+    void rejectsAnAmountThatIsNotPositive(int amount) {
+        Player player = playerHolding(gold(10));
+
+        DepositResult result = deposit.deposit(player, amount);
+
+        assertEquals(DepositResult.Outcome.INVALID_AMOUNT, result.outcome());
+        assertEquals(10, operator.count(player.getInventory()));
+        verify(currentCommodity, never()).record();
+        verifyNothingWasDeposited();
+    }
+
+    @Test
+    void rejectsAnAmountTheHeldItemsCannotCover() {
+        Player player = playerHolding(gold(3), gold(2));
+
+        DepositResult result = deposit.deposit(player, 6);
+
+        assertEquals(DepositResult.Outcome.NOT_ENOUGH_ITEMS, result.outcome());
+        assertEquals(5, result.held());
+        assertEquals(5, operator.count(player.getInventory()));
+        verify(currentCommodity, never()).record();
+        verifyNothingWasDeposited();
+    }
+
+    private void verifyNothingWasDeposited() {
         verify(economy, never()).deposit(anyString(), any(), anyString(), anyString(), any());
     }
 

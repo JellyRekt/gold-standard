@@ -35,6 +35,14 @@ public final class CommodityDeposit {
     }
 
     public DepositResult deposit(Player player, int amount) {
+        if (amount < 1) {
+            return DepositResult.invalidAmount();
+        }
+        Inventory inventory = player.getInventory();
+        int held = operator.count(inventory);
+        if (held < amount) {
+            return DepositResult.notEnoughItems(held);
+        }
         Economy economy = economyLookup.economy().orElseThrow();
         String currency = economyLookup.currency(economy).orElseThrow();
         String world = worldOf(player);
@@ -43,7 +51,6 @@ public final class CommodityDeposit {
         } catch (IllegalStateException ex) {
             return DepositResult.commodityNotRecorded();
         }
-        Inventory inventory = player.getInventory();
         operator.remove(inventory, amount);
         return DepositResult.success(
                 economy.deposit(pluginName, player.getUniqueId(), world, currency, BigDecimal.valueOf(amount))
