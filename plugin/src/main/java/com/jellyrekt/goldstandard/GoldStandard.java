@@ -1,11 +1,16 @@
 package com.jellyrekt.goldstandard;
 
+import com.jellyrekt.goldstandard.commodity.CommodityRecord;
+import com.jellyrekt.goldstandard.commodity.ConfiguredMaterialWarning;
 import com.jellyrekt.goldstandard.config.ConfigFile;
 import com.jellyrekt.goldstandard.config.GoldStandardConfig;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import com.jellyrekt.goldstandard.economy.EconomyPresenceCheck;
 import com.jellyrekt.goldstandard.economy.VaultUnlockedRequirement;
 import java.io.File;
+import java.util.Optional;
+import java.util.function.Consumer;
+import org.bukkit.Material;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class GoldStandard extends JavaPlugin {
@@ -17,7 +22,8 @@ public final class GoldStandard extends JavaPlugin {
 
     private void buildObjectGraph() {
         new VaultUnlockedRequirement(this::isClassLoadable).check();
-        registerEconomyPresenceCheck(loadConfig());
+        Optional<Material> recorded = new CommodityRecord(new File(getDataFolder(), "state.yml")).read();
+        registerEconomyPresenceCheck(loadConfig(recorded));
     }
 
     private boolean isClassLoadable(String name) {
@@ -29,9 +35,19 @@ public final class GoldStandard extends JavaPlugin {
         }
     }
 
-    private GoldStandardConfig loadConfig() {
+    private GoldStandardConfig loadConfig(Optional<Material> recorded) {
         saveDefaultConfig();
-        return new ConfigFile(new File(getDataFolder(), "config.yml")).load();
+        return new ConfigFile(new File(getDataFolder(), "config.yml")).load(configuredMaterialCheck(recorded));
+    }
+
+    /**
+     * Without a record the configured material is the one balances will be redeemed for, so it has to be
+     * usable. With one, the config isn't used and only deserves a warning.
+     */
+    private Consumer<GoldStandardConfig> configuredMaterialCheck(Optional<Material> recorded) {
+        return recorded
+                .<Consumer<GoldStandardConfig>>map(material -> new ConfiguredMaterialWarning(material, getLogger()))
+                .orElse(GoldStandardConfig::commodityMaterial);
     }
 
     private void registerEconomyPresenceCheck(GoldStandardConfig config) {
