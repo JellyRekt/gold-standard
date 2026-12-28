@@ -83,8 +83,20 @@ class CommodityDepositTests {
         DepositResult result = deposit.deposit(player, 4);
 
         assertEquals(DepositResult.Outcome.SUCCESS, result.outcome());
-        assertEquals(BigDecimal.valueOf(14), result.balance());
         assertEquals(6, operator.count(player.getInventory()));
+    }
+
+    @Test
+    void letsTheProviderFormatTheAmountAndTheNewBalance() {
+        Player player = playerHolding(gold(10));
+        whenDepositing(4).thenReturn(accepted(14));
+        when(economy.format(PLUGIN_NAME, BigDecimal.valueOf(4), CURRENCY)).thenReturn("4 Gold");
+        when(economy.format(PLUGIN_NAME, BigDecimal.valueOf(14), CURRENCY)).thenReturn("14 Gold");
+
+        DepositResult result = deposit.deposit(player, 4);
+
+        assertEquals("4 Gold", result.formattedAmount());
+        assertEquals("14 Gold", result.formattedBalance());
     }
 
     @Test
@@ -215,7 +227,7 @@ class CommodityDepositTests {
         DepositResult result = deposit.deposit(player, 4);
 
         assertEquals(DepositResult.Outcome.SUCCESS, result.outcome());
-        assertEquals(BigDecimal.valueOf(14), result.balance());
+        assertEquals(6, operator.count(player.getInventory()));
     }
 
     private void assertLogged(Level level) {

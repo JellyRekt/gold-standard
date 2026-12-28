@@ -75,13 +75,19 @@ public final class CommodityDeposit {
     private DepositResult exchange(Economy economy, Player player, String world, String currency, int amount) {
         Inventory inventory = player.getInventory();
         operator.remove(inventory, amount);
-        EconomyResponse response = economy.deposit(
-                economyLookup.pluginName(), player.getUniqueId(), world, currency, BigDecimal.valueOf(amount));
+        BigDecimal deposited = BigDecimal.valueOf(amount);
+        EconomyResponse response =
+                economy.deposit(economyLookup.pluginName(), player.getUniqueId(), world, currency, deposited);
         if (response.type != ResponseType.SUCCESS) {
             operator.give(inventory, amount);
             return DepositResult.rejected(response.errorMessage);
         }
-        return DepositResult.success(response.balance);
+        return DepositResult.success(
+                format(economy, deposited, currency), format(economy, response.balance, currency));
+    }
+
+    private String format(Economy economy, BigDecimal amount, String currency) {
+        return economy.format(economyLookup.pluginName(), amount, currency);
     }
 
     private boolean hasOrCreatesAccount(Economy economy, Player player, String world) {

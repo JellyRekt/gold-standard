@@ -1,7 +1,5 @@
 package com.jellyrekt.goldstandard.deposit;
 
-import java.math.BigDecimal;
-
 /** What a deposit attempt came to, and what the player needs to be told about it. */
 public final class DepositResult {
 
@@ -12,28 +10,31 @@ public final class DepositResult {
         ECONOMY_UNAVAILABLE,
         CURRENCY_UNAVAILABLE,
         ACCOUNT_UNAVAILABLE,
-        REJECTED,
-        COMMODITY_NOT_RECORDED
+        COMMODITY_NOT_RECORDED,
+        REJECTED
     }
 
     private final Outcome outcome;
-    private final BigDecimal balance;
+    private final String formattedAmount;
+    private final String formattedBalance;
     private final int held;
     private final String reason;
 
-    private DepositResult(Outcome outcome, BigDecimal balance, int held, String reason) {
+    private DepositResult(
+            Outcome outcome, String formattedAmount, String formattedBalance, int held, String reason) {
         this.outcome = outcome;
-        this.balance = balance;
+        this.formattedAmount = formattedAmount;
+        this.formattedBalance = formattedBalance;
         this.held = held;
         this.reason = reason;
     }
 
     private DepositResult(Outcome outcome) {
-        this(outcome, null, 0, null);
+        this(outcome, null, null, 0, null);
     }
 
-    public static DepositResult success(BigDecimal balance) {
-        return new DepositResult(Outcome.SUCCESS, balance, 0, null);
+    public static DepositResult success(String formattedAmount, String formattedBalance) {
+        return new DepositResult(Outcome.SUCCESS, formattedAmount, formattedBalance, 0, null);
     }
 
     public static DepositResult invalidAmount() {
@@ -41,7 +42,7 @@ public final class DepositResult {
     }
 
     public static DepositResult notEnoughItems(int held) {
-        return new DepositResult(Outcome.NOT_ENOUGH_ITEMS, null, held, null);
+        return new DepositResult(Outcome.NOT_ENOUGH_ITEMS, null, null, held, null);
     }
 
     public static DepositResult economyUnavailable() {
@@ -56,29 +57,35 @@ public final class DepositResult {
         return new DepositResult(Outcome.ACCOUNT_UNAVAILABLE);
     }
 
-    public static DepositResult rejected(String reason) {
-        return new DepositResult(Outcome.REJECTED, null, 0, reason);
-    }
-
     public static DepositResult commodityNotRecorded() {
         return new DepositResult(Outcome.COMMODITY_NOT_RECORDED);
+    }
+
+    public static DepositResult rejected(String reason) {
+        return new DepositResult(Outcome.REJECTED, null, null, 0, reason);
     }
 
     public Outcome outcome() {
         return outcome;
     }
 
-    public BigDecimal balance() {
-        return balance;
+    /** The amount that was deposited, in the provider's own words, for {@link Outcome#SUCCESS}. */
+    public String formattedAmount() {
+        return formattedAmount;
     }
 
-    /** The provider's own explanation, for {@link Outcome#REJECTED}. */
-    public String reason() {
-        return reason;
+    /** The balance after the deposit, in the provider's own words, for {@link Outcome#SUCCESS}. */
+    public String formattedBalance() {
+        return formattedBalance;
     }
 
     /** How much of the commodity the player actually held, for {@link Outcome#NOT_ENOUGH_ITEMS}. */
     public int held() {
         return held;
+    }
+
+    /** The provider's own explanation, for {@link Outcome#REJECTED}. */
+    public String reason() {
+        return reason;
     }
 }
