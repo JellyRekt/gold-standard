@@ -164,6 +164,60 @@ class CommodityDepositTests {
         assertLogged(Level.SEVERE);
     }
 
+    @Test
+    void createsTheAccountBeforeDepositingWhenThePlayerHasNone() {
+        when(economy.hasAccount(PLAYER_ID, PLAYER_WORLD)).thenReturn(false);
+        when(economy.createAccount(PLAYER_ID, "Steve", PLAYER_WORLD, true)).thenReturn(true);
+        Player player = playerHolding(gold(10));
+        whenDepositing(4).thenReturn(accepted(4));
+
+        DepositResult result = deposit.deposit(player, 4);
+
+        assertEquals(DepositResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(6, operator.count(player.getInventory()));
+    }
+
+    @Test
+    void leavesTheItemsWhenTheAccountCannotBeCreated() {
+        when(economy.hasAccount(PLAYER_ID, PLAYER_WORLD)).thenReturn(false);
+        when(economy.createAccount(PLAYER_ID, "Steve", PLAYER_WORLD, true)).thenReturn(false);
+        Player player = playerHolding(gold(10));
+
+        DepositResult result = deposit.deposit(player, 4);
+
+        assertEquals(DepositResult.Outcome.ACCOUNT_UNAVAILABLE, result.outcome());
+        assertEquals(10, operator.count(player.getInventory()));
+        verify(currentCommodity, never()).record();
+        verifyNothingWasDeposited();
+    }
+
+    @Test
+    void givesTheItemsBackWhenTheProviderRejectsTheDeposit() {
+        Player player = playerHolding(gold(10));
+        whenDepositing(4).thenReturn(new EconomyResponse(
+                BigDecimal.valueOf(4), BigDecimal.TEN, ResponseType.FAILURE, "Account is frozen"));
+
+        DepositResult result = deposit.deposit(player, 4);
+
+        assertEquals(DepositResult.Outcome.REJECTED, result.outcome());
+        assertEquals("Account is frozen", result.reason());
+        assertEquals(10, operator.count(player.getInventory()));
+    }
+
+    @Test
+    void addressesTheConfiguredWorldRatherThanThePlayersWhenOneIsSet() {
+        provider.getFileConfiguration().set("world", "economy_world");
+        when(economy.hasAccount(PLAYER_ID, "economy_world")).thenReturn(true);
+        Player player = playerHolding(gold(10));
+        when(economy.deposit(PLUGIN_NAME, PLAYER_ID, "economy_world", CURRENCY, BigDecimal.valueOf(4)))
+                .thenReturn(accepted(14));
+
+        DepositResult result = deposit.deposit(player, 4);
+
+        assertEquals(DepositResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(BigDecimal.valueOf(14), result.balance());
+    }
+
     private void assertLogged(Level level) {
         assertEquals(1, logged.size());
         assertEquals(level, logged.get(0).getLevel());

@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.milkbowl.vault2.economy.Economy;
+import net.milkbowl.vault2.economy.EconomyResponse;
+import net.milkbowl.vault2.economy.EconomyResponse.ResponseType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 
@@ -41,8 +43,7 @@ public final class CommodityDeposit {
         if (amount < 1) {
             return DepositResult.invalidAmount();
         }
-        Inventory inventory = player.getInventory();
-        int held = operator.count(inventory);
+        int held = operator.count(player.getInventory());
         if (held < amount) {
             return DepositResult.notEnoughItems(held);
         }
@@ -57,17 +58,35 @@ public final class CommodityDeposit {
                     economyLookup.configuredCurrency().orElse("")));
             return DepositResult.currencyUnavailable();
         }
+        String world = worldOf(player);
+        if (!hasOrCreatesAccount(economy.get(), player, world)) {
+            return DepositResult.accountUnavailable();
+        }
         try {
             currentCommodity.record();
         } catch (IllegalStateException ex) {
             logFailure("the commodity could not be recorded", ex);
             return DepositResult.commodityNotRecorded();
         }
+        return exchange(economy.get(), player, world, currency.get(), amount);
+    }
+
+    /** The items leave the inventory and come straight back if the provider won't take the deposit. */
+    private DepositResult exchange(Economy economy, Player player, String world, String currency, int amount) {
+        Inventory inventory = player.getInventory();
         operator.remove(inventory, amount);
-        return DepositResult.success(economy.get()
-                .deposit(economyLookup.pluginName(), player.getUniqueId(), worldOf(player), currency.get(),
-                        BigDecimal.valueOf(amount))
-                .balance);
+        EconomyResponse response = economy.deposit(
+                economyLookup.pluginName(), player.getUniqueId(), world, currency, BigDecimal.valueOf(amount));
+        if (response.type != ResponseType.SUCCESS) {
+            operator.give(inventory, amount);
+            return DepositResult.rejected(response.errorMessage);
+        }
+        return DepositResult.success(response.balance);
+    }
+
+    private boolean hasOrCreatesAccount(Economy economy, Player player, String world) {
+        return economy.hasAccount(player.getUniqueId(), world)
+                || economy.createAccount(player.getUniqueId(), player.getName(), world, true);
     }
 
     private void logFailure(String reason) {
