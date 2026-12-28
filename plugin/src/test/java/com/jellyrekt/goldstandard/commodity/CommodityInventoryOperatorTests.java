@@ -3,10 +3,6 @@ package com.jellyrekt.goldstandard.commodity;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
@@ -24,7 +20,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void countsOnlyMatchingStacks() {
-        Inventory inventory = inventoryOf(
+        Inventory inventory = TestInventory.of(
                 gold(10), null, gold(5).named("Event Token"), new TestItemStack(Material.IRON_INGOT, 7), gold(3));
 
         assertEquals(13, operator.count(inventory));
@@ -32,7 +28,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void usesTheCommodityAtTheTimeOfEachCall() {
-        Inventory inventory = inventoryOf(gold(10), new TestItemStack(Material.IRON_INGOT, 7));
+        Inventory inventory = TestInventory.of(gold(10), new TestItemStack(Material.IRON_INGOT, 7));
         assertEquals(10, operator.count(inventory));
 
         commodity = new Commodity(new TestItemStack(Material.IRON_INGOT, 1));
@@ -42,7 +38,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void hasCapacityInPartialMatchingStacksAndEmptySlots() {
-        Inventory inventory = inventoryOf(
+        Inventory inventory = TestInventory.of(
                 gold(10), null, gold(5).named("Event Token"), new TestItemStack(Material.IRON_INGOT, 7), gold(64));
 
         assertEquals(54 + 64, operator.capacity(inventory));
@@ -50,7 +46,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void hasNoCapacityInAFullInventory() {
-        Inventory inventory = inventoryOf(gold(64), new TestItemStack(Material.IRON_INGOT, 1));
+        Inventory inventory = TestInventory.of(gold(64), new TestItemStack(Material.IRON_INGOT, 1));
 
         assertEquals(0, operator.capacity(inventory));
     }
@@ -58,7 +54,7 @@ class CommodityInventoryOperatorTests {
     @Test
     void hasCapacityForOneUnstackableItemPerEmptySlot() {
         commodity = new Commodity(new TestItemStack(Material.GOLDEN_SWORD, 1));
-        Inventory inventory = inventoryOf(new TestItemStack(Material.GOLDEN_SWORD, 1), null, null);
+        Inventory inventory = TestInventory.of(new TestItemStack(Material.GOLDEN_SWORD, 1), null, null);
 
         assertEquals(2, operator.capacity(inventory));
     }
@@ -66,14 +62,14 @@ class CommodityInventoryOperatorTests {
     @Test
     void doesNotLetAStackOverTheLimitReduceTheCapacity() {
         commodity = new Commodity(gold(1).withMaxStackSize(16));
-        Inventory inventory = inventoryOf(gold(64).withMaxStackSize(16), null);
+        Inventory inventory = TestInventory.of(gold(64).withMaxStackSize(16), null);
 
         assertEquals(16, operator.capacity(inventory));
     }
 
     @Test
     void limitsTheCapacityToTheInventorysOwnStackLimit() {
-        Inventory inventory = inventoryOf(gold(10), gold(20), null, null);
+        Inventory inventory = TestInventory.of(gold(10), gold(20), null, null);
         when(inventory.getMaxStackSize()).thenReturn(16);
 
         assertEquals(6 + 16 + 16, operator.capacity(inventory));
@@ -81,7 +77,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void removesAcrossPartialStacksAndLeavesOtherItems() {
-        Inventory inventory = inventoryOf(
+        Inventory inventory = TestInventory.of(
                 gold(10), null, gold(5).named("Event Token"), gold(20), gold(30));
 
         operator.remove(inventory, 25);
@@ -91,7 +87,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void removesOnlyTheAmountFromAStackAboveTheInventorysOwnStackLimit() {
-        Inventory inventory = inventoryOf(gold(64), gold(10));
+        Inventory inventory = TestInventory.of(gold(64), gold(10));
         when(inventory.getMaxStackSize()).thenReturn(16);
 
         operator.remove(inventory, 4);
@@ -101,7 +97,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void removesTheExactAmountHeld() {
-        Inventory inventory = inventoryOf(gold(10), gold(20));
+        Inventory inventory = TestInventory.of(gold(10), gold(20));
 
         operator.remove(inventory, 30);
 
@@ -110,7 +106,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void removesNothingWhenTooFewAreHeld() {
-        Inventory inventory = inventoryOf(gold(10), gold(5).named("Event Token"), gold(20));
+        Inventory inventory = TestInventory.of(gold(10), gold(5).named("Event Token"), gold(20));
 
         assertThrows(IllegalStateException.class, () -> operator.remove(inventory, 31));
 
@@ -120,7 +116,7 @@ class CommodityInventoryOperatorTests {
     @ParameterizedTest
     @ValueSource(ints = {0, -1})
     void refusesToRemoveLessThanOne(int amount) {
-        Inventory inventory = inventoryOf(gold(10));
+        Inventory inventory = TestInventory.of(gold(10));
 
         assertThrows(IllegalArgumentException.class, () -> operator.remove(inventory, amount));
 
@@ -130,7 +126,7 @@ class CommodityInventoryOperatorTests {
     @Test
     void givesNewStacksWithinTheItemsLimit() {
         commodity = new Commodity(gold(1).withMaxStackSize(16));
-        Inventory inventory = inventoryOf(null, null, null, null);
+        Inventory inventory = TestInventory.of(null, null, null, null);
 
         operator.give(inventory, 40);
 
@@ -140,7 +136,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void fillsPartialMatchingStacksBeforeEmptySlots() {
-        Inventory inventory = inventoryOf(null, gold(10), gold(5).named("Event Token"), gold(60));
+        Inventory inventory = TestInventory.of(null, gold(10), gold(5).named("Event Token"), gold(60));
 
         operator.give(inventory, 60);
 
@@ -149,7 +145,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void givesAnAmountThatFitsExactly() {
-        Inventory inventory = inventoryOf(gold(10), null);
+        Inventory inventory = TestInventory.of(gold(10), null);
 
         operator.give(inventory, 54 + 64);
 
@@ -158,7 +154,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void givesNothingWhenTheAmountDoesNotFit() {
-        Inventory inventory = inventoryOf(gold(10), null);
+        Inventory inventory = TestInventory.of(gold(10), null);
 
         assertThrows(IllegalStateException.class, () -> operator.give(inventory, 54 + 64 + 1));
 
@@ -167,7 +163,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void givesWithinTheInventorysOwnStackLimit() {
-        Inventory inventory = inventoryOf(gold(10), null, null);
+        Inventory inventory = TestInventory.of(gold(10), null, null);
         when(inventory.getMaxStackSize()).thenReturn(16);
 
         operator.give(inventory, 6 + 16 + 4);
@@ -177,7 +173,7 @@ class CommodityInventoryOperatorTests {
 
     @Test
     void givesNothingWhenTheAmountExceedsTheInventorysOwnStackLimit() {
-        Inventory inventory = inventoryOf(gold(10), null, null);
+        Inventory inventory = TestInventory.of(gold(10), null, null);
         when(inventory.getMaxStackSize()).thenReturn(16);
 
         assertThrows(IllegalStateException.class, () -> operator.give(inventory, 6 + 16 + 16 + 1));
@@ -188,7 +184,7 @@ class CommodityInventoryOperatorTests {
     @ParameterizedTest
     @ValueSource(ints = {0, -1})
     void refusesToGiveLessThanOne(int amount) {
-        Inventory inventory = inventoryOf(gold(10), null);
+        Inventory inventory = TestInventory.of(gold(10), null);
 
         assertThrows(IllegalArgumentException.class, () -> operator.give(inventory, amount));
 
@@ -197,27 +193,6 @@ class CommodityInventoryOperatorTests {
 
     private static TestItemStack gold(int amount) {
         return new TestItemStack(Material.GOLD_INGOT, amount);
-    }
-
-    private static Inventory inventoryOf(ItemStack... storageSlots) {
-        Inventory inventory = mock(Inventory.class);
-        when(inventory.getStorageContents()).thenAnswer(invocation -> storageSlots.clone());
-        when(inventory.getMaxStackSize()).thenReturn(64);
-        when(inventory.getItem(anyInt())).thenAnswer(invocation -> storageSlots[invocation.<Integer>getArgument(0)]);
-        doAnswer(invocation -> storageSlots[invocation.<Integer>getArgument(0)] =
-                        cutToLimit(invocation.getArgument(1), inventory.getMaxStackSize()))
-                .when(inventory).setItem(anyInt(), any());
-        return inventory;
-    }
-
-    // Spigot's setItem does this without reporting it.
-    private static ItemStack cutToLimit(ItemStack stack, int limit) {
-        if (stack == null || stack.getAmount() <= limit) {
-            return stack;
-        }
-        ItemStack cut = stack.clone();
-        cut.setAmount(limit);
-        return cut;
     }
 
     private static void assertStorageAmounts(Inventory inventory, int... expected) {
