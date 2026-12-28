@@ -6,6 +6,7 @@ import com.jellyrekt.storage.configuration.file.yaml.YamlConfigurationProvider;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.function.Consumer;
 import org.bukkit.configuration.Configuration;
 import org.bukkit.configuration.InvalidConfigurationException;
 
@@ -25,14 +26,15 @@ public final class ConfigFile {
     }
 
     /**
-     * Reads, migrates and validates the file. It is saved only when a migration ran and the result is
-     * valid, because saving loses the administrator's comments on older servers.
+     * Reads and migrates the file, then hands the result to the check, which rejects an unusable file by
+     * throwing. The file is saved only when a migration ran and the check accepted the result, because
+     * saving loses the administrator's comments on older servers.
      */
-    public GoldStandardConfig load() {
+    public GoldStandardConfig load(Consumer<GoldStandardConfig> check) {
         FileConfigurationProvider provider = read();
         boolean migrated = migrate(provider.getFileConfiguration());
         GoldStandardConfig config = new GoldStandardConfig(provider);
-        config.validate();
+        check.accept(config);
         if (migrated) {
             save(provider);
         }

@@ -18,10 +18,6 @@ public final class GoldStandardConfig extends FileConfigurationStorage {
         super(provider);
     }
 
-    void validate() {
-        commodityMaterial();
-    }
-
     public Material commodityMaterial() {
         return MATERIAL_SETTING.material(getFileConfiguration().getString(MATERIAL_KEY, null));
     }
