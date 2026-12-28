@@ -76,6 +76,16 @@ class ConfigFileTests {
         assertEquals(shipped, Files.readString(path));
     }
 
+    @Test
+    void savesAMigratedFileTheCheckAcceptsWithoutLookingAtItsMaterial() throws IOException {
+        String text = "commodity:\n  materail: DIAMOND\n";
+        Files.writeString(path, text);
+
+        assertNotNull(new ConfigFile(path.toFile()).load(config -> { }));
+
+        assertNotEquals(text, Files.readString(path));
+    }
+
     private String shippedFile() throws IOException {
         try (InputStream stream = getClass().getClassLoader().getResourceAsStream("config.yml")) {
             assertNotNull(stream, "config.yml isn't shipped");
@@ -92,6 +102,6 @@ class ConfigFileTests {
     }
 
     private GoldStandardConfig load() {
-        return new ConfigFile(path.toFile()).load();
+        return new ConfigFile(path.toFile()).load(GoldStandardConfig::commodityMaterial);
     }
 }
