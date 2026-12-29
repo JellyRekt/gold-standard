@@ -6,6 +6,9 @@ import org.incendo.cloud.execution.CommandExecutionHandler;
 
 public final class DepositCommandHandler implements CommandExecutionHandler<Player> {
 
+    /** The name the registrar gives the amount argument, and the name this handler reads it by. */
+    public static final String AMOUNT_ARGUMENT = "amount";
+
     private final CommodityDepositor depositor;
 
     public DepositCommandHandler(CommodityDepositor depositor) {
@@ -15,7 +18,7 @@ public final class DepositCommandHandler implements CommandExecutionHandler<Play
     @Override
     public void execute(CommandContext<Player> context) {
         Player player = context.sender();
-        int amount = context.get("amount");
+        int amount = context.get(AMOUNT_ARGUMENT);
         player.sendMessage(messageFor(depositor.deposit(player, amount), amount));
     }
 

@@ -24,7 +24,7 @@ class DepositCommandHandlerTests {
         player = mock(Player.class);
         context = mock(CommandContext.class);
         when(context.sender()).thenReturn(player);
-        when(context.<Integer>get("amount")).thenReturn(4);
+        when(context.<Integer>get(DepositCommandHandler.AMOUNT_ARGUMENT)).thenReturn(4);
         handler = new DepositCommandHandler(depositor);
     }
 

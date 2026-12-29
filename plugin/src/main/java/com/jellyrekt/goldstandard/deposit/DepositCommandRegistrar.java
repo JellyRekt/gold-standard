@@ -23,7 +23,7 @@ public final class DepositCommandRegistrar {
     public void register() {
         commandManager.command(commandManager.commandBuilder("deposit")
                 .senderType(Player.class)
-                .required("amount", IntegerParser.integerParser(1))
+                .required(DepositCommandHandler.AMOUNT_ARGUMENT, IntegerParser.integerParser(1))
                 .permission(Permission.of(PERMISSION))
                 .handler(handler));
     }
