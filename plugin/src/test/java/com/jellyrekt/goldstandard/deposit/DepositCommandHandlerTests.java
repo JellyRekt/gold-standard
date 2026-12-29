@@ -12,7 +12,7 @@ import org.mockito.stubbing.OngoingStubbing;
 
 class DepositCommandHandlerTests {
 
-    private CommodityDeposit deposit;
+    private CommodityDepositor depositor;
     private Player player;
     private CommandContext<Player> context;
     private DepositCommandHandler handler;
@@ -20,12 +20,12 @@ class DepositCommandHandlerTests {
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        deposit = mock(CommodityDeposit.class);
+        depositor = mock(CommodityDepositor.class);
         player = mock(Player.class);
         context = mock(CommandContext.class);
         when(context.sender()).thenReturn(player);
         when(context.<Integer>get("amount")).thenReturn(4);
-        handler = new DepositCommandHandler(deposit);
+        handler = new DepositCommandHandler(depositor);
     }
 
     @Test
@@ -34,7 +34,7 @@ class DepositCommandHandlerTests {
 
         handler.execute(context);
 
-        verify(deposit).deposit(player, 4);
+        verify(depositor).deposit(player, 4);
         verify(player).sendMessage("Deposited 4 Gold. Your balance is now 14 Gold.");
     }
 
@@ -103,6 +103,6 @@ class DepositCommandHandlerTests {
     }
 
     private OngoingStubbing<DepositResult> whenDepositing() {
-        return when(deposit.deposit(player, 4));
+        return when(depositor.deposit(player, 4));
     }
 }

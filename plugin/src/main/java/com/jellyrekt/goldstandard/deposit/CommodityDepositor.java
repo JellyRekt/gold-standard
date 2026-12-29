@@ -18,7 +18,7 @@ import org.bukkit.inventory.Inventory;
  * Turns a player's commodity items into economy balance. Call it on the server thread, so that nothing
  * changes the inventory between the count, the removal and the deposit.
  */
-public final class CommodityDeposit {
+public final class CommodityDepositor {
 
     private final EconomyLookup economyLookup;
     private final GoldStandardConfig config;
@@ -26,7 +26,7 @@ public final class CommodityDeposit {
     private final CommodityInventoryOperator operator;
     private final Logger logger;
 
-    public CommodityDeposit(
+    public CommodityDepositor(
             EconomyLookup economyLookup,
             GoldStandardConfig config,
             CurrentCommodity currentCommodity,

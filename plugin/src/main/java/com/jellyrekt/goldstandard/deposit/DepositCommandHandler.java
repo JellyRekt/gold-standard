@@ -6,17 +6,17 @@ import org.incendo.cloud.execution.CommandExecutionHandler;
 
 public final class DepositCommandHandler implements CommandExecutionHandler<Player> {
 
-    private final CommodityDeposit deposit;
+    private final CommodityDepositor depositor;
 
-    public DepositCommandHandler(CommodityDeposit deposit) {
-        this.deposit = deposit;
+    public DepositCommandHandler(CommodityDepositor depositor) {
+        this.depositor = depositor;
     }
 
     @Override
     public void execute(CommandContext<Player> context) {
         Player player = context.sender();
         int amount = context.get("amount");
-        player.sendMessage(messageFor(deposit.deposit(player, amount), amount));
+        player.sendMessage(messageFor(depositor.deposit(player, amount), amount));
     }
 
     private static String messageFor(DepositResult result, int amount) {

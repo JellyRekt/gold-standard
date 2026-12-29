@@ -39,7 +39,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.stubbing.OngoingStubbing;
 
-class CommodityDepositTests {
+class CommodityDepositorTests {
 
     private static final String PLUGIN_NAME = "GoldStandard";
     private static final String CURRENCY = "Gold";
@@ -52,7 +52,7 @@ class CommodityDepositTests {
     private Economy economy;
     private CurrentCommodity currentCommodity;
     private CommodityInventoryOperator operator;
-    private CommodityDeposit deposit;
+    private CommodityDepositor depositor;
     private final List<LogRecord> logged = new ArrayList<>();
 
     @BeforeEach
@@ -67,7 +67,7 @@ class CommodityDepositTests {
         currentCommodity = mock(CurrentCommodity.class);
         when(currentCommodity.get()).thenReturn(new Commodity(gold(1)));
         operator = new CommodityInventoryOperator(currentCommodity::get);
-        deposit = new CommodityDeposit(
+        depositor = new CommodityDepositor(
                 new EconomyLookup(services, PLUGIN_NAME, config),
                 config,
                 currentCommodity,
@@ -80,7 +80,7 @@ class CommodityDepositTests {
         Player player = playerHolding(gold(10));
         whenDepositing(4).thenReturn(accepted(14));
 
-        DepositResult result = deposit.deposit(player, 4);
+        DepositResult result = depositor.deposit(player, 4);
 
         assertEquals(DepositResult.Outcome.SUCCESS, result.outcome());
         assertEquals(6, operator.count(player.getInventory()));
@@ -93,7 +93,7 @@ class CommodityDepositTests {
         when(economy.format(PLUGIN_NAME, BigDecimal.valueOf(4), CURRENCY)).thenReturn("4 Gold");
         when(economy.format(PLUGIN_NAME, BigDecimal.valueOf(14), CURRENCY)).thenReturn("14 Gold");
 
-        DepositResult result = deposit.deposit(player, 4);
+        DepositResult result = depositor.deposit(player, 4);
 
         assertEquals("4 Gold", result.formattedAmount());
         assertEquals("14 Gold", result.formattedBalance());
@@ -104,7 +104,7 @@ class CommodityDepositTests {
         Player player = playerHolding(gold(10));
         whenDepositing(4).thenReturn(accepted(14));
 
-        deposit.deposit(player, 4);
+        depositor.deposit(player, 4);
 
         verify(currentCommodity).record();
     }
@@ -114,7 +114,7 @@ class CommodityDepositTests {
         Player player = playerHolding(gold(10));
         doThrow(new IllegalStateException("no disk")).when(currentCommodity).record();
 
-        DepositResult result = deposit.deposit(player, 4);
+        DepositResult result = depositor.deposit(player, 4);
 
         assertEquals(DepositResult.Outcome.COMMODITY_NOT_RECORDED, result.outcome());
         assertEquals(10, operator.count(player.getInventory()));
@@ -128,7 +128,7 @@ class CommodityDepositTests {
     void rejectsAnAmountThatIsNotPositive(int amount) {
         Player player = playerHolding(gold(10));
 
-        DepositResult result = deposit.deposit(player, amount);
+        DepositResult result = depositor.deposit(player, amount);
 
         assertEquals(DepositResult.Outcome.INVALID_AMOUNT, result.outcome());
         assertEquals(10, operator.count(player.getInventory()));
@@ -140,7 +140,7 @@ class CommodityDepositTests {
     void rejectsAnAmountTheHeldItemsCannotCover() {
         Player player = playerHolding(gold(3), gold(2));
 
-        DepositResult result = deposit.deposit(player, 6);
+        DepositResult result = depositor.deposit(player, 6);
 
         assertEquals(DepositResult.Outcome.NOT_ENOUGH_ITEMS, result.outcome());
         assertEquals(5, result.held());
@@ -154,7 +154,7 @@ class CommodityDepositTests {
         when(services.load(Economy.class)).thenReturn(null);
         Player player = playerHolding(gold(10));
 
-        DepositResult result = deposit.deposit(player, 4);
+        DepositResult result = depositor.deposit(player, 4);
 
         assertEquals(DepositResult.Outcome.ECONOMY_UNAVAILABLE, result.outcome());
         assertEquals(10, operator.count(player.getInventory()));
@@ -167,7 +167,7 @@ class CommodityDepositTests {
         provider.getFileConfiguration().set("currency", "Doubloon");
         Player player = playerHolding(gold(10));
 
-        DepositResult result = deposit.deposit(player, 4);
+        DepositResult result = depositor.deposit(player, 4);
 
         assertEquals(DepositResult.Outcome.CURRENCY_UNAVAILABLE, result.outcome());
         assertEquals(10, operator.count(player.getInventory()));
@@ -183,7 +183,7 @@ class CommodityDepositTests {
         Player player = playerHolding(gold(10));
         whenDepositing(4).thenReturn(accepted(4));
 
-        DepositResult result = deposit.deposit(player, 4);
+        DepositResult result = depositor.deposit(player, 4);
 
         assertEquals(DepositResult.Outcome.SUCCESS, result.outcome());
         assertEquals(6, operator.count(player.getInventory()));
@@ -195,7 +195,7 @@ class CommodityDepositTests {
         when(economy.createAccount(PLAYER_ID, "Steve", PLAYER_WORLD, true)).thenReturn(false);
         Player player = playerHolding(gold(10));
 
-        DepositResult result = deposit.deposit(player, 4);
+        DepositResult result = depositor.deposit(player, 4);
 
         assertEquals(DepositResult.Outcome.ACCOUNT_UNAVAILABLE, result.outcome());
         assertEquals(10, operator.count(player.getInventory()));
@@ -209,7 +209,7 @@ class CommodityDepositTests {
         whenDepositing(4).thenReturn(new EconomyResponse(
                 BigDecimal.valueOf(4), BigDecimal.TEN, ResponseType.FAILURE, "Account is frozen"));
 
-        DepositResult result = deposit.deposit(player, 4);
+        DepositResult result = depositor.deposit(player, 4);
 
         assertEquals(DepositResult.Outcome.REJECTED, result.outcome());
         assertEquals("Account is frozen", result.reason());
@@ -224,7 +224,7 @@ class CommodityDepositTests {
         when(economy.deposit(PLUGIN_NAME, PLAYER_ID, "economy_world", CURRENCY, BigDecimal.valueOf(4)))
                 .thenReturn(accepted(14));
 
-        DepositResult result = deposit.deposit(player, 4);
+        DepositResult result = depositor.deposit(player, 4);
 
         assertEquals(DepositResult.Outcome.SUCCESS, result.outcome());
         assertEquals(6, operator.count(player.getInventory()));

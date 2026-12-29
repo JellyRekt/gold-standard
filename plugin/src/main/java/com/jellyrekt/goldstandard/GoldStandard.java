@@ -7,7 +7,7 @@ import com.jellyrekt.goldstandard.commodity.CurrentCommodity;
 import com.jellyrekt.goldstandard.commodity.ConfiguredMaterialWarning;
 import com.jellyrekt.goldstandard.config.ConfigFile;
 import com.jellyrekt.goldstandard.config.GoldStandardConfig;
-import com.jellyrekt.goldstandard.deposit.CommodityDeposit;
+import com.jellyrekt.goldstandard.deposit.CommodityDepositor;
 import com.jellyrekt.goldstandard.deposit.DepositCommandHandler;
 import com.jellyrekt.goldstandard.deposit.DepositCommandRegistrar;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
@@ -66,13 +66,13 @@ public final class GoldStandard extends JavaPlugin {
 
     private void registerDepositCommand(
             EconomyLookup economyLookup, GoldStandardConfig config, CurrentCommodity currentCommodity) {
-        CommodityDeposit deposit = new CommodityDeposit(
+        CommodityDepositor depositor = new CommodityDepositor(
                 economyLookup,
                 config,
                 currentCommodity,
                 new CommodityInventoryOperator(currentCommodity::get),
                 getLogger());
-        new DepositCommandRegistrar(new CommandManagerFactory(this).create(), new DepositCommandHandler(deposit))
+        new DepositCommandRegistrar(new CommandManagerFactory(this).create(), new DepositCommandHandler(depositor))
                 .register();
     }
 }
