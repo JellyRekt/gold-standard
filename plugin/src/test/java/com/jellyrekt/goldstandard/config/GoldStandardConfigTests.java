@@ -76,6 +76,26 @@ class GoldStandardConfigTests {
         assertEquals(Optional.empty(), config.currency());
     }
 
+    @Test
+    void readsTheCurrentWorld() {
+        set("world", "world_nether");
+
+        assertEquals(Optional.of("world_nether"), config.world());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  "})
+    void treatsABlankWorldAsLeftOut(String world) {
+        set("world", world);
+
+        assertEquals(Optional.empty(), config.world());
+    }
+
+    @Test
+    void hasNoWorldWhenItIsLeftOut() {
+        assertEquals(Optional.empty(), config.world());
+    }
+
     private void set(String key, String value) {
         provider.getFileConfiguration().set(key, value);
     }

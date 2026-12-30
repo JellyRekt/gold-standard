@@ -4,3 +4,7 @@ main: com.jellyrekt.goldstandard.GoldStandard
 api-version: '1.16'
 depend: [Vault]
 description: '${project.description}'
+permissions:
+  goldstandard.deposit:
+    description: Deposit the commodity from your inventory as balance
+    default: true

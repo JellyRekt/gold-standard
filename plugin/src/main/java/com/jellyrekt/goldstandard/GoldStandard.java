@@ -1,9 +1,15 @@
 package com.jellyrekt.goldstandard;
 
+import com.jellyrekt.goldstandard.commands.CommandManagerFactory;
+import com.jellyrekt.goldstandard.commodity.CommodityInventoryOperator;
 import com.jellyrekt.goldstandard.commodity.CommodityRecord;
+import com.jellyrekt.goldstandard.commodity.CurrentCommodity;
 import com.jellyrekt.goldstandard.commodity.ConfiguredMaterialWarning;
 import com.jellyrekt.goldstandard.config.ConfigFile;
 import com.jellyrekt.goldstandard.config.GoldStandardConfig;
+import com.jellyrekt.goldstandard.deposit.CommodityDepositor;
+import com.jellyrekt.goldstandard.deposit.DepositCommandHandler;
+import com.jellyrekt.goldstandard.deposit.DepositCommandRegistrar;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import com.jellyrekt.goldstandard.economy.EconomyPresenceCheck;
 import com.jellyrekt.goldstandard.economy.VaultUnlockedRequirement;
@@ -22,8 +28,12 @@ public final class GoldStandard extends JavaPlugin {
 
     private void buildObjectGraph() {
         new VaultUnlockedRequirement(this::isClassLoadable).check();
-        Optional<Material> recorded = new CommodityRecord(new File(getDataFolder(), "state.yml")).read();
-        registerEconomyPresenceCheck(loadConfig(recorded));
+        CommodityRecord record = new CommodityRecord(new File(getDataFolder(), "state.yml"));
+        Optional<Material> recorded = record.read();
+        GoldStandardConfig config = loadConfig(recorded);
+        EconomyLookup economyLookup = new EconomyLookup(getServer().getServicesManager(), getName(), config);
+        registerEconomyPresenceCheck(economyLookup);
+        registerDepositCommand(economyLookup, config, new CurrentCommodity(config, recorded, record));
     }
 
     private boolean isClassLoadable(String name) {
@@ -50,9 +60,19 @@ public final class GoldStandard extends JavaPlugin {
                 .orElse(GoldStandardConfig::commodityMaterial);
     }
 
-    private void registerEconomyPresenceCheck(GoldStandardConfig config) {
-        EconomyLookup economyLookup =
-                new EconomyLookup(getServer().getServicesManager(), getName(), config);
+    private void registerEconomyPresenceCheck(EconomyLookup economyLookup) {
         getServer().getPluginManager().registerEvents(new EconomyPresenceCheck(economyLookup, this), this);
+    }
+
+    private void registerDepositCommand(
+            EconomyLookup economyLookup, GoldStandardConfig config, CurrentCommodity currentCommodity) {
+        CommodityDepositor depositor = new CommodityDepositor(
+                economyLookup,
+                config,
+                currentCommodity,
+                new CommodityInventoryOperator(currentCommodity::get),
+                getLogger());
+        new DepositCommandRegistrar(new CommandManagerFactory(this).create(), new DepositCommandHandler(depositor))
+                .register();
     }
 }

@@ -27,6 +27,11 @@
         </dependency>
 
         <dependency>
+            <groupId>org.incendo</groupId>
+            <artifactId>cloud-paper</artifactId>
+        </dependency>
+
+        <dependency>
             <groupId>com.jellyrekt</groupId>
             <artifactId>config-migration</artifactId>
         </dependency>
@@ -76,6 +81,22 @@
                                 <relocation>
                                     <pattern>com.jellyrekt.configuration.migration</pattern>
                                     <shadedPattern>com.jellyrekt.goldstandard.libs.configmigration</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>org.incendo.cloud</pattern>
+                                    <shadedPattern>com.jellyrekt.goldstandard.libs.cloud</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>io.leangen.geantyref</pattern>
+                                    <shadedPattern>com.jellyrekt.goldstandard.libs.geantyref</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>org.apiguardian</pattern>
+                                    <shadedPattern>com.jellyrekt.goldstandard.libs.apiguardian</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>org.checkerframework</pattern>
+                                    <shadedPattern>com.jellyrekt.goldstandard.libs.checkerframework</shadedPattern>
                                 </relocation>
                                 <relocation>
                                     <pattern>com.jellyrekt.storage</pattern>
