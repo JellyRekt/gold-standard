@@ -35,6 +35,9 @@ public final class CommodityWithdrawer {
         }
         Economy economy = economyLookup.economy().orElseThrow();
         Account account = new Account(economy, player, economyLookup.currency(economy).orElseThrow());
+        if (!account.exists()) {
+            return WithdrawResult.noAccount();
+        }
         int affordable = account.affordable();
         int capacity = operator.capacity(player.getInventory());
         int withdrawing = Math.min(amount.requested(), Math.min(affordable, capacity));
@@ -77,6 +80,10 @@ public final class CommodityWithdrawer {
             this.player = player.getUniqueId();
             this.world = worldOf(player);
             this.currency = currency;
+        }
+
+        private boolean exists() {
+            return economy.hasAccount(player, world);
         }
 
         /** Only whole units can be withdrawn, so a fractional balance keeps its fraction. */

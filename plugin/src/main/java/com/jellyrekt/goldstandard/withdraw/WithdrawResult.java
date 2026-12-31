@@ -6,7 +6,8 @@ public final class WithdrawResult {
     public enum Outcome {
         SUCCESS,
         INVALID_AMOUNT,
-        NOTHING_TO_WITHDRAW
+        NOTHING_TO_WITHDRAW,
+        NO_ACCOUNT
     }
 
     /** What held a withdrawal below what was asked for. */
@@ -34,6 +35,10 @@ public final class WithdrawResult {
 
     public static WithdrawResult nothingToWithdraw(Cap cap) {
         return new WithdrawResult(Outcome.NOTHING_TO_WITHDRAW, null, null, cap);
+    }
+
+    public static WithdrawResult noAccount() {
+        return new WithdrawResult(Outcome.NO_ACCOUNT, null, null, Cap.NONE);
     }
 
     public static WithdrawResult invalidAmount() {

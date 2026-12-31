@@ -2,6 +2,7 @@ package com.jellyrekt.goldstandard.withdraw;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -56,6 +57,7 @@ class CommodityWithdrawerTests {
         economy = mock(Economy.class);
         when(services.load(Economy.class)).thenReturn(economy);
         when(economy.getDefaultCurrency(PLUGIN_NAME)).thenReturn(CURRENCY);
+        when(economy.hasAccount(any(UUID.class), anyString())).thenReturn(true);
         currentCommodity = mock(CurrentCommodity.class);
         when(currentCommodity.get()).thenReturn(new Commodity(gold(1)));
         operator = new CommodityInventoryOperator(currentCommodity::get);
@@ -159,6 +161,19 @@ class CommodityWithdrawerTests {
         assertEquals(WithdrawResult.Outcome.NOTHING_TO_WITHDRAW, result.outcome());
         assertEquals(WithdrawResult.Cap.INVENTORY, result.cap());
         assertEquals(64, operator.count(player.getInventory()));
+        verifyNothingWasWithdrawn();
+    }
+
+    @Test
+    void doesNotOpenAnAccountForAPlayerWhoHasNone() {
+        when(economy.hasAccount(PLAYER_ID, PLAYER_WORLD)).thenReturn(false);
+        Player player = playerWithRoomForAStack();
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(10));
+
+        assertEquals(WithdrawResult.Outcome.NO_ACCOUNT, result.outcome());
+        assertEquals(0, operator.count(player.getInventory()));
+        verify(economy, never()).createAccount(any(UUID.class), anyString(), anyString(), anyBoolean());
         verifyNothingWasWithdrawn();
     }
 
