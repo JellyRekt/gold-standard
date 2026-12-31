@@ -8,6 +8,8 @@ public final class WithdrawResult {
         INVALID_AMOUNT,
         NOTHING_TO_WITHDRAW,
         NO_ACCOUNT,
+        ECONOMY_UNAVAILABLE,
+        CURRENCY_UNAVAILABLE,
         COMMODITY_NOT_RECORDED
     }
 
@@ -40,6 +42,14 @@ public final class WithdrawResult {
 
     public static WithdrawResult noAccount() {
         return new WithdrawResult(Outcome.NO_ACCOUNT, null, null, Cap.NONE);
+    }
+
+    public static WithdrawResult economyUnavailable() {
+        return new WithdrawResult(Outcome.ECONOMY_UNAVAILABLE, null, null, Cap.NONE);
+    }
+
+    public static WithdrawResult currencyUnavailable() {
+        return new WithdrawResult(Outcome.CURRENCY_UNAVAILABLE, null, null, Cap.NONE);
     }
 
     public static WithdrawResult commodityNotRecorded() {

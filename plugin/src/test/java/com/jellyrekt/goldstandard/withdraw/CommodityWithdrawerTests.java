@@ -214,6 +214,33 @@ class CommodityWithdrawerTests {
         verifyNothingWasWithdrawn();
     }
 
+    @Test
+    void rejectsAWithdrawalWithNoEconomyProvider() {
+        when(services.load(Economy.class)).thenReturn(null);
+        Player player = playerWithRoomForAStack();
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(4));
+
+        assertEquals(WithdrawResult.Outcome.ECONOMY_UNAVAILABLE, result.outcome());
+        assertEquals(0, operator.count(player.getInventory()));
+        verify(currentCommodity, never()).record();
+        assertLogged(Level.SEVERE);
+    }
+
+    @Test
+    void rejectsAWithdrawalWhenTheProviderLacksTheConfiguredCurrency() {
+        provider.getFileConfiguration().set("currency", "Doubloon");
+        Player player = playerWithRoomForAStack();
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(4));
+
+        assertEquals(WithdrawResult.Outcome.CURRENCY_UNAVAILABLE, result.outcome());
+        assertEquals(0, operator.count(player.getInventory()));
+        verify(currentCommodity, never()).record();
+        verifyNothingWasWithdrawn();
+        assertLogged(Level.SEVERE);
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, -1, -64})
     void rejectsAnAmountThatIsNotPositive(int amount) {

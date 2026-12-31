@@ -7,6 +7,7 @@ import com.jellyrekt.goldstandard.config.GoldStandardConfig;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -44,8 +45,18 @@ public final class CommodityWithdrawer {
         if (amount.requested() < 1) {
             return WithdrawResult.invalidAmount();
         }
-        Economy economy = economyLookup.economy().orElseThrow();
-        Account account = new Account(economy, player, economyLookup.currency(economy).orElseThrow());
+        Optional<Economy> economy = economyLookup.economy();
+        if (economy.isEmpty()) {
+            logFailure("no economy provider is registered with VaultUnlocked");
+            return WithdrawResult.economyUnavailable();
+        }
+        Optional<String> currency = economyLookup.currency(economy.get());
+        if (currency.isEmpty()) {
+            logFailure(String.format("the economy provider has no currency named '%s'",
+                    economyLookup.configuredCurrency().orElse("")));
+            return WithdrawResult.currencyUnavailable();
+        }
+        Account account = new Account(economy.get(), player, currency.get());
         if (!account.exists()) {
             return WithdrawResult.noAccount();
         }
@@ -80,9 +91,16 @@ public final class CommodityWithdrawer {
         return WithdrawResult.success(account.format(withdrawn), account.format(response.balance), cap);
     }
 
+    private void logFailure(String reason) {
+        logger.log(Level.SEVERE, withdrawFailed(reason));
+    }
+
     private void logFailure(String reason, Throwable cause) {
-        logger.log(Level.SEVERE,
-                String.format("%s tried to withdraw but %s", economyLookup.pluginName(), reason), cause);
+        logger.log(Level.SEVERE, withdrawFailed(reason), cause);
+    }
+
+    private String withdrawFailed(String reason) {
+        return String.format("%s tried to withdraw but %s", economyLookup.pluginName(), reason);
     }
 
     private String worldOf(Player player) {
