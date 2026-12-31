@@ -5,7 +5,8 @@ public final class WithdrawResult {
 
     public enum Outcome {
         SUCCESS,
-        INVALID_AMOUNT
+        INVALID_AMOUNT,
+        NOTHING_TO_WITHDRAW
     }
 
     /** What held a withdrawal below what was asked for. */
@@ -31,6 +32,10 @@ public final class WithdrawResult {
         return new WithdrawResult(Outcome.SUCCESS, formattedAmount, formattedBalance, cap);
     }
 
+    public static WithdrawResult nothingToWithdraw(Cap cap) {
+        return new WithdrawResult(Outcome.NOTHING_TO_WITHDRAW, null, null, cap);
+    }
+
     public static WithdrawResult invalidAmount() {
         return new WithdrawResult(Outcome.INVALID_AMOUNT, null, null, Cap.NONE);
     }
@@ -49,7 +54,10 @@ public final class WithdrawResult {
         return formattedBalance;
     }
 
-    /** What held the withdrawal below what was asked for, for {@link Outcome#SUCCESS}. */
+    /**
+     * What held the withdrawal below what was asked for, for {@link Outcome#SUCCESS}, and what left
+     * nothing to withdraw at all, for {@link Outcome#NOTHING_TO_WITHDRAW}.
+     */
     public Cap cap() {
         return cap;
     }

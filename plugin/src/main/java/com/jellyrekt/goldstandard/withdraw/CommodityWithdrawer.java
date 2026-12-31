@@ -38,8 +38,11 @@ public final class CommodityWithdrawer {
         int affordable = account.affordable();
         int capacity = operator.capacity(player.getInventory());
         int withdrawing = Math.min(amount.requested(), Math.min(affordable, capacity));
-        return exchange(account, player.getInventory(), withdrawing,
-                capFor(amount.requested(), withdrawing, affordable, capacity));
+        WithdrawResult.Cap cap = capFor(amount.requested(), withdrawing, affordable, capacity);
+        if (withdrawing < 1) {
+            return WithdrawResult.nothingToWithdraw(cap);
+        }
+        return exchange(account, player.getInventory(), withdrawing, cap);
     }
 
     /** When both caps bind equally the balance is the one reported, as the reason a player can act on. */

@@ -137,6 +137,31 @@ class CommodityWithdrawerTests {
         assertEquals(64, operator.count(player.getInventory()));
     }
 
+    @Test
+    void withdrawsNothingWhenTheBalanceHasNoWholeUnit() {
+        whenBalanceIs("0.4");
+        Player player = playerWithRoomForAStack();
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(10));
+
+        assertEquals(WithdrawResult.Outcome.NOTHING_TO_WITHDRAW, result.outcome());
+        assertEquals(WithdrawResult.Cap.BALANCE, result.cap());
+        assertEquals(0, operator.count(player.getInventory()));
+        verifyNothingWasWithdrawn();
+    }
+
+    @Test
+    void withdrawsNothingWhenTheInventoryIsFull() {
+        Player player = playerHolding(gold(64));
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(10));
+
+        assertEquals(WithdrawResult.Outcome.NOTHING_TO_WITHDRAW, result.outcome());
+        assertEquals(WithdrawResult.Cap.INVENTORY, result.cap());
+        assertEquals(64, operator.count(player.getInventory()));
+        verifyNothingWasWithdrawn();
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, -1, -64})
     void rejectsAnAmountThatIsNotPositive(int amount) {
