@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.jellyrekt.goldstandard.deposit.DepositCommandRegistrar;
+import com.jellyrekt.goldstandard.withdraw.WithdrawCommandRegistrar;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -35,6 +36,15 @@ class PluginDescriptionTests {
         assertEquals(
                 true,
                 description.get("permissions." + DepositCommandRegistrar.PERMISSION + ".default"));
+    }
+
+    @Test
+    void declaresTheWithdrawPermissionItGrantsByDefault() throws Exception {
+        YamlConfiguration description = loadYaml();
+
+        assertEquals(
+                true,
+                description.get("permissions." + WithdrawCommandRegistrar.PERMISSION + ".default"));
     }
 
     private YamlConfiguration loadYaml() throws Exception {
