@@ -241,6 +241,19 @@ class CommodityWithdrawerTests {
         assertLogged(Level.SEVERE);
     }
 
+    @Test
+    void givesNoItemsWhenTheProviderRefusesTheWithdrawal() {
+        Player player = playerWithRoomForAStack();
+        whenWithdrawing(4).thenReturn(new EconomyResponse(
+                BigDecimal.valueOf(4), BigDecimal.TEN, ResponseType.FAILURE, "Account is frozen"));
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(4));
+
+        assertEquals(WithdrawResult.Outcome.REJECTED, result.outcome());
+        assertEquals("Account is frozen", result.reason());
+        assertEquals(0, operator.count(player.getInventory()));
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, -1, -64})
     void rejectsAnAmountThatIsNotPositive(int amount) {

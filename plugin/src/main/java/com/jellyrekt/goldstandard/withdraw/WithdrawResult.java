@@ -10,7 +10,8 @@ public final class WithdrawResult {
         NO_ACCOUNT,
         ECONOMY_UNAVAILABLE,
         CURRENCY_UNAVAILABLE,
-        COMMODITY_NOT_RECORDED
+        COMMODITY_NOT_RECORDED,
+        REJECTED
     }
 
     /** What held a withdrawal below what was asked for. */
@@ -24,12 +25,23 @@ public final class WithdrawResult {
     private final String formattedAmount;
     private final String formattedBalance;
     private final Cap cap;
+    private final String reason;
 
-    private WithdrawResult(Outcome outcome, String formattedAmount, String formattedBalance, Cap cap) {
+    private WithdrawResult(
+            Outcome outcome, String formattedAmount, String formattedBalance, Cap cap, String reason) {
         this.outcome = outcome;
         this.formattedAmount = formattedAmount;
         this.formattedBalance = formattedBalance;
         this.cap = cap;
+        this.reason = reason;
+    }
+
+    private WithdrawResult(Outcome outcome, String formattedAmount, String formattedBalance, Cap cap) {
+        this(outcome, formattedAmount, formattedBalance, cap, null);
+    }
+
+    public static WithdrawResult rejected(String reason) {
+        return new WithdrawResult(Outcome.REJECTED, null, null, Cap.NONE, reason);
     }
 
     public static WithdrawResult success(String formattedAmount, String formattedBalance, Cap cap) {
@@ -80,5 +92,10 @@ public final class WithdrawResult {
      */
     public Cap cap() {
         return cap;
+    }
+
+    /** The provider's own explanation, for {@link Outcome#REJECTED}. */
+    public String reason() {
+        return reason;
     }
 }

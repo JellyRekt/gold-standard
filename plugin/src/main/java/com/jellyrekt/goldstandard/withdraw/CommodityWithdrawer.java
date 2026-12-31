@@ -13,6 +13,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.milkbowl.vault2.economy.Economy;
 import net.milkbowl.vault2.economy.EconomyResponse;
+import net.milkbowl.vault2.economy.EconomyResponse.ResponseType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 
@@ -87,6 +88,9 @@ public final class CommodityWithdrawer {
     private WithdrawResult exchange(Account account, Inventory inventory, int amount, WithdrawResult.Cap cap) {
         BigDecimal withdrawn = BigDecimal.valueOf(amount);
         EconomyResponse response = account.withdraw(withdrawn);
+        if (response.type != ResponseType.SUCCESS) {
+            return WithdrawResult.rejected(response.errorMessage);
+        }
         operator.give(inventory, amount);
         return WithdrawResult.success(account.format(withdrawn), account.format(response.balance), cap);
     }
