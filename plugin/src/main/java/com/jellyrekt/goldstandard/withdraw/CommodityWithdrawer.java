@@ -5,6 +5,7 @@ import com.jellyrekt.goldstandard.commodity.CommodityInventoryOperator;
 import com.jellyrekt.goldstandard.config.GoldStandardConfig;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import net.milkbowl.vault2.economy.Economy;
 import net.milkbowl.vault2.economy.EconomyResponse;
 import org.bukkit.entity.Player;
@@ -32,7 +33,15 @@ public final class CommodityWithdrawer {
         }
         Economy economy = economyLookup.economy().orElseThrow();
         String currency = economyLookup.currency(economy).orElseThrow();
-        return exchange(economy, player, worldOf(player), currency, amount.requested());
+        String world = worldOf(player);
+        int maximum = maximumWithdrawable(economy, player, world, currency);
+        return exchange(economy, player, world, currency, Math.min(amount.requested(), maximum));
+    }
+
+    /** Only whole units can be withdrawn, so a fractional balance keeps its fraction. */
+    private int maximumWithdrawable(Economy economy, Player player, String world, String currency) {
+        BigDecimal balance = economy.getBalance(economyLookup.pluginName(), player.getUniqueId(), world, currency);
+        return balance.setScale(0, RoundingMode.FLOOR).intValue();
     }
 
     private WithdrawResult exchange(Economy economy, Player player, String world, String currency, int amount) {

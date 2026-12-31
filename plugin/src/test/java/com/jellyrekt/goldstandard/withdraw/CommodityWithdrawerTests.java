@@ -59,6 +59,7 @@ class CommodityWithdrawerTests {
         currentCommodity = mock(CurrentCommodity.class);
         when(currentCommodity.get()).thenReturn(new Commodity(gold(1)));
         operator = new CommodityInventoryOperator(currentCommodity::get);
+        whenBalanceIs("100");
         withdrawer = new CommodityWithdrawer(new EconomyLookup(services, PLUGIN_NAME, config), config, operator);
     }
 
@@ -86,6 +87,18 @@ class CommodityWithdrawerTests {
         assertEquals("16 Gold", result.formattedBalance());
     }
 
+    @Test
+    void withdrawsOnlyTheWholePartOfTheBalance() {
+        whenBalanceIs("14.6");
+        Player player = playerWithRoomForAStack();
+        whenWithdrawing(14).thenReturn(accepted("0.6"));
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(15));
+
+        assertEquals(WithdrawResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(14, operator.count(player.getInventory()));
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, -1, -64})
     void rejectsAnAmountThatIsNotPositive(int amount) {
@@ -104,16 +117,31 @@ class CommodityWithdrawerTests {
     }
 
     private static EconomyResponse accepted(int balance) {
-        return new EconomyResponse(BigDecimal.ONE, BigDecimal.valueOf(balance), ResponseType.SUCCESS, "");
+        return accepted(String.valueOf(balance));
+    }
+
+    private static EconomyResponse accepted(String balance) {
+        return new EconomyResponse(BigDecimal.ONE, new BigDecimal(balance), ResponseType.SUCCESS, "");
+    }
+
+    private void whenBalanceIs(String balance) {
+        when(economy.getBalance(PLUGIN_NAME, PLAYER_ID, PLAYER_WORLD, CURRENCY)).thenReturn(new BigDecimal(balance));
     }
 
     private void verifyNothingWasWithdrawn() {
         verify(economy, never()).withdraw(anyString(), any(), anyString(), anyString(), any());
     }
 
+    private static Player playerWithRoomForAStack() {
+        return playerWith(TestInventory.playerInventoryOf(new TestItemStack[1]));
+    }
+
     private static Player playerHolding(TestItemStack... storageSlots) {
+        return playerWith(TestInventory.playerInventoryOf(storageSlots));
+    }
+
+    private static Player playerWith(PlayerInventory inventory) {
         Player player = mock(Player.class);
-        PlayerInventory inventory = TestInventory.playerInventoryOf(storageSlots);
         when(player.getInventory()).thenReturn(inventory);
         when(player.getUniqueId()).thenReturn(PLAYER_ID);
         when(player.getName()).thenReturn("Steve");
