@@ -34,12 +34,13 @@ public final class CommodityWithdrawer {
         Economy economy = economyLookup.economy().orElseThrow();
         String currency = economyLookup.currency(economy).orElseThrow();
         String world = worldOf(player);
-        int maximum = maximumWithdrawable(economy, player, world, currency);
+        int maximum = Math.min(
+                affordable(economy, player, world, currency), operator.capacity(player.getInventory()));
         return exchange(economy, player, world, currency, Math.min(amount.requested(), maximum));
     }
 
     /** Only whole units can be withdrawn, so a fractional balance keeps its fraction. */
-    private int maximumWithdrawable(Economy economy, Player player, String world, String currency) {
+    private int affordable(Economy economy, Player player, String world, String currency) {
         BigDecimal balance = economy.getBalance(economyLookup.pluginName(), player.getUniqueId(), world, currency);
         return balance.setScale(0, RoundingMode.FLOOR).intValue();
     }

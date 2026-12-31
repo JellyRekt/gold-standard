@@ -99,6 +99,17 @@ class CommodityWithdrawerTests {
         assertEquals(14, operator.count(player.getInventory()));
     }
 
+    @Test
+    void withdrawsOnlyWhatTheInventoryHasRoomFor() {
+        Player player = playerHolding(gold(60));
+        whenWithdrawing(4).thenReturn(accepted(96));
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(10));
+
+        assertEquals(WithdrawResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(64, operator.count(player.getInventory()));
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, -1, -64})
     void rejectsAnAmountThatIsNotPositive(int amount) {
