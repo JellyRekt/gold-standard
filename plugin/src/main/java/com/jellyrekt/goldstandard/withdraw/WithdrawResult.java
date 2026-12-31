@@ -11,7 +11,8 @@ public final class WithdrawResult {
         ECONOMY_UNAVAILABLE,
         CURRENCY_UNAVAILABLE,
         COMMODITY_NOT_RECORDED,
-        REJECTED
+        REJECTED,
+        ITEMS_NOT_GIVEN
     }
 
     /** What held a withdrawal below what was asked for. */
@@ -54,6 +55,10 @@ public final class WithdrawResult {
 
     public static WithdrawResult noAccount() {
         return new WithdrawResult(Outcome.NO_ACCOUNT, null, null, Cap.NONE);
+    }
+
+    public static WithdrawResult itemsNotGiven() {
+        return new WithdrawResult(Outcome.ITEMS_NOT_GIVEN, null, null, Cap.NONE);
     }
 
     public static WithdrawResult economyUnavailable() {

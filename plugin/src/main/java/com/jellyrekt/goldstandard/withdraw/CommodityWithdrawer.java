@@ -91,7 +91,13 @@ public final class CommodityWithdrawer {
         if (response.type != ResponseType.SUCCESS) {
             return WithdrawResult.rejected(response.errorMessage);
         }
-        operator.give(inventory, amount);
+        try {
+            operator.give(inventory, amount);
+        } catch (IllegalStateException ex) {
+            logFailure(String.format("the items could not be given, so %d was put back", amount), ex);
+            account.deposit(withdrawn);
+            return WithdrawResult.itemsNotGiven();
+        }
         return WithdrawResult.success(account.format(withdrawn), account.format(response.balance), cap);
     }
 
@@ -139,6 +145,10 @@ public final class CommodityWithdrawer {
 
         private EconomyResponse withdraw(BigDecimal amount) {
             return economy.withdraw(economyLookup.pluginName(), player, world, currency, amount);
+        }
+
+        private void deposit(BigDecimal amount) {
+            economy.deposit(economyLookup.pluginName(), player, world, currency, amount);
         }
 
         private String format(BigDecimal amount) {
