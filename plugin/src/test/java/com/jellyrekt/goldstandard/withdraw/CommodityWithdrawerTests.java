@@ -15,17 +15,23 @@ import com.jellyrekt.goldstandard.commodity.CurrentCommodity;
 import com.jellyrekt.goldstandard.commodity.TestInventory;
 import com.jellyrekt.goldstandard.commodity.TestItemStack;
 import com.jellyrekt.goldstandard.config.GoldStandardConfig;
+import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import com.jellyrekt.storage.configuration.file.yaml.StringYamlConfigurationProvider;
+import java.math.BigDecimal;
 import java.util.UUID;
 import net.milkbowl.vault2.economy.Economy;
+import net.milkbowl.vault2.economy.EconomyResponse;
+import net.milkbowl.vault2.economy.EconomyResponse.ResponseType;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.ServicesManager;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.stubbing.OngoingStubbing;
 
 class CommodityWithdrawerTests {
 
@@ -53,7 +59,31 @@ class CommodityWithdrawerTests {
         currentCommodity = mock(CurrentCommodity.class);
         when(currentCommodity.get()).thenReturn(new Commodity(gold(1)));
         operator = new CommodityInventoryOperator(currentCommodity::get);
-        withdrawer = new CommodityWithdrawer();
+        withdrawer = new CommodityWithdrawer(new EconomyLookup(services, PLUGIN_NAME, config), config, operator);
+    }
+
+    @Test
+    void takesTheAmountFromTheBalanceAndGivesTheItems() {
+        Player player = playerHolding(gold(2));
+        whenWithdrawing(4).thenReturn(accepted(16));
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(4));
+
+        assertEquals(WithdrawResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(6, operator.count(player.getInventory()));
+    }
+
+    @Test
+    void letsTheProviderFormatTheAmountAndTheNewBalance() {
+        Player player = playerHolding(gold(2));
+        whenWithdrawing(4).thenReturn(accepted(16));
+        when(economy.format(PLUGIN_NAME, BigDecimal.valueOf(4), CURRENCY)).thenReturn("4 Gold");
+        when(economy.format(PLUGIN_NAME, BigDecimal.valueOf(16), CURRENCY)).thenReturn("16 Gold");
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(4));
+
+        assertEquals("4 Gold", result.formattedAmount());
+        assertEquals("16 Gold", result.formattedBalance());
     }
 
     @ParameterizedTest
@@ -67,6 +97,14 @@ class CommodityWithdrawerTests {
         assertEquals(10, operator.count(player.getInventory()));
         verify(currentCommodity, never()).record();
         verifyNothingWasWithdrawn();
+    }
+
+    private OngoingStubbing<EconomyResponse> whenWithdrawing(int amount) {
+        return when(economy.withdraw(PLUGIN_NAME, PLAYER_ID, PLAYER_WORLD, CURRENCY, BigDecimal.valueOf(amount)));
+    }
+
+    private static EconomyResponse accepted(int balance) {
+        return new EconomyResponse(BigDecimal.ONE, BigDecimal.valueOf(balance), ResponseType.SUCCESS, "");
     }
 
     private void verifyNothingWasWithdrawn() {
