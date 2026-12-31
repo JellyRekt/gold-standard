@@ -2,11 +2,14 @@ package com.jellyrekt.goldstandard.withdraw;
 
 import com.jellyrekt.goldstandard.commands.Amount;
 import com.jellyrekt.goldstandard.commodity.CommodityInventoryOperator;
+import com.jellyrekt.goldstandard.commodity.CurrentCommodity;
 import com.jellyrekt.goldstandard.config.GoldStandardConfig;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import net.milkbowl.vault2.economy.Economy;
 import net.milkbowl.vault2.economy.EconomyResponse;
 import org.bukkit.entity.Player;
@@ -20,13 +23,21 @@ public final class CommodityWithdrawer {
 
     private final EconomyLookup economyLookup;
     private final GoldStandardConfig config;
+    private final CurrentCommodity currentCommodity;
     private final CommodityInventoryOperator operator;
+    private final Logger logger;
 
     public CommodityWithdrawer(
-            EconomyLookup economyLookup, GoldStandardConfig config, CommodityInventoryOperator operator) {
+            EconomyLookup economyLookup,
+            GoldStandardConfig config,
+            CurrentCommodity currentCommodity,
+            CommodityInventoryOperator operator,
+            Logger logger) {
         this.economyLookup = economyLookup;
         this.config = config;
+        this.currentCommodity = currentCommodity;
         this.operator = operator;
+        this.logger = logger;
     }
 
     public WithdrawResult withdraw(Player player, Amount amount) {
@@ -45,6 +56,12 @@ public final class CommodityWithdrawer {
         if (withdrawing < 1) {
             return WithdrawResult.nothingToWithdraw(cap);
         }
+        try {
+            currentCommodity.record();
+        } catch (IllegalStateException ex) {
+            logFailure("the commodity could not be recorded", ex);
+            return WithdrawResult.commodityNotRecorded();
+        }
         return exchange(account, player.getInventory(), withdrawing, cap);
     }
 
@@ -61,6 +78,11 @@ public final class CommodityWithdrawer {
         EconomyResponse response = account.withdraw(withdrawn);
         operator.give(inventory, amount);
         return WithdrawResult.success(account.format(withdrawn), account.format(response.balance), cap);
+    }
+
+    private void logFailure(String reason, Throwable cause) {
+        logger.log(Level.SEVERE,
+                String.format("%s tried to withdraw but %s", economyLookup.pluginName(), reason), cause);
     }
 
     private String worldOf(Player player) {

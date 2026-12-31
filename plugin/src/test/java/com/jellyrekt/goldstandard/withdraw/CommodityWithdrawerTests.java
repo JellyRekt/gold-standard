@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,7 +20,13 @@ import com.jellyrekt.goldstandard.config.GoldStandardConfig;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import com.jellyrekt.storage.configuration.file.yaml.StringYamlConfigurationProvider;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import net.milkbowl.vault2.economy.Economy;
 import net.milkbowl.vault2.economy.EconomyResponse;
 import net.milkbowl.vault2.economy.EconomyResponse.ResponseType;
@@ -48,6 +55,7 @@ class CommodityWithdrawerTests {
     private CurrentCommodity currentCommodity;
     private CommodityInventoryOperator operator;
     private CommodityWithdrawer withdrawer;
+    private final List<LogRecord> logged = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -62,7 +70,12 @@ class CommodityWithdrawerTests {
         when(currentCommodity.get()).thenReturn(new Commodity(gold(1)));
         operator = new CommodityInventoryOperator(currentCommodity::get);
         whenBalanceIs("100");
-        withdrawer = new CommodityWithdrawer(new EconomyLookup(services, PLUGIN_NAME, config), config, operator);
+        withdrawer = new CommodityWithdrawer(
+                new EconomyLookup(services, PLUGIN_NAME, config),
+                config,
+                currentCommodity,
+                operator,
+                capturingLogger());
     }
 
     @Test
@@ -177,6 +190,30 @@ class CommodityWithdrawerTests {
         verifyNothingWasWithdrawn();
     }
 
+    @Test
+    void recordsTheCommodityBeforeWithdrawing() {
+        Player player = playerWithRoomForAStack();
+        whenWithdrawing(4).thenReturn(accepted(96));
+
+        withdrawer.withdraw(player, Amount.of(4));
+
+        verify(currentCommodity).record();
+    }
+
+    @Test
+    void leavesTheBalanceWhenTheCommodityCannotBeRecorded() {
+        doThrow(new IllegalStateException("no disk")).when(currentCommodity).record();
+        Player player = playerWithRoomForAStack();
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(4));
+
+        assertEquals(WithdrawResult.Outcome.COMMODITY_NOT_RECORDED, result.outcome());
+        assertEquals(0, operator.count(player.getInventory()));
+        assertLogged(Level.SEVERE);
+        assertEquals("no disk", logged.get(0).getThrown().getMessage());
+        verifyNothingWasWithdrawn();
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, -1, -64})
     void rejectsAnAmountThatIsNotPositive(int amount) {
@@ -204,6 +241,31 @@ class CommodityWithdrawerTests {
 
     private void whenBalanceIs(String balance) {
         when(economy.getBalance(PLUGIN_NAME, PLAYER_ID, PLAYER_WORLD, CURRENCY)).thenReturn(new BigDecimal(balance));
+    }
+
+    private void assertLogged(Level level) {
+        assertEquals(1, logged.size());
+        assertEquals(level, logged.get(0).getLevel());
+    }
+
+    private Logger capturingLogger() {
+        Logger logger = Logger.getLogger(getClass().getName() + "." + UUID.randomUUID());
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                logged.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        return logger;
     }
 
     private void verifyNothingWasWithdrawn() {

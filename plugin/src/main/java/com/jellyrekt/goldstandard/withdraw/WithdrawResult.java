@@ -7,7 +7,8 @@ public final class WithdrawResult {
         SUCCESS,
         INVALID_AMOUNT,
         NOTHING_TO_WITHDRAW,
-        NO_ACCOUNT
+        NO_ACCOUNT,
+        COMMODITY_NOT_RECORDED
     }
 
     /** What held a withdrawal below what was asked for. */
@@ -39,6 +40,10 @@ public final class WithdrawResult {
 
     public static WithdrawResult noAccount() {
         return new WithdrawResult(Outcome.NO_ACCOUNT, null, null, Cap.NONE);
+    }
+
+    public static WithdrawResult commodityNotRecorded() {
+        return new WithdrawResult(Outcome.COMMODITY_NOT_RECORDED, null, null, Cap.NONE);
     }
 
     public static WithdrawResult invalidAmount() {
