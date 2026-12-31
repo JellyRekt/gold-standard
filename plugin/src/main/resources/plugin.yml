@@ -8,3 +8,6 @@ permissions:
   goldstandard.deposit:
     description: Deposit the commodity from your inventory as balance
     default: true
+  goldstandard.withdraw:
+    description: Withdraw your balance as the commodity into your inventory
+    default: true

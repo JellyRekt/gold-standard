@@ -13,11 +13,16 @@ import com.jellyrekt.goldstandard.deposit.DepositCommandRegistrar;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import com.jellyrekt.goldstandard.economy.EconomyPresenceCheck;
 import com.jellyrekt.goldstandard.economy.VaultUnlockedRequirement;
+import com.jellyrekt.goldstandard.withdraw.CommodityWithdrawer;
+import com.jellyrekt.goldstandard.withdraw.WithdrawCommandHandler;
+import com.jellyrekt.goldstandard.withdraw.WithdrawCommandRegistrar;
 import java.io.File;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.bukkit.Material;
+import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.incendo.cloud.CommandManager;
 
 public final class GoldStandard extends JavaPlugin {
 
@@ -33,7 +38,7 @@ public final class GoldStandard extends JavaPlugin {
         GoldStandardConfig config = loadConfig(recorded);
         EconomyLookup economyLookup = new EconomyLookup(getServer().getServicesManager(), getName(), config);
         registerEconomyPresenceCheck(economyLookup);
-        registerDepositCommand(economyLookup, config, new CurrentCommodity(config, recorded, record));
+        registerCommands(economyLookup, config, new CurrentCommodity(config, recorded, record));
     }
 
     private boolean isClassLoadable(String name) {
@@ -64,15 +69,15 @@ public final class GoldStandard extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new EconomyPresenceCheck(economyLookup, this), this);
     }
 
-    private void registerDepositCommand(
+    private void registerCommands(
             EconomyLookup economyLookup, GoldStandardConfig config, CurrentCommodity currentCommodity) {
-        CommodityDepositor depositor = new CommodityDepositor(
-                economyLookup,
-                config,
-                currentCommodity,
-                new CommodityInventoryOperator(currentCommodity::get),
-                getLogger());
-        new DepositCommandRegistrar(new CommandManagerFactory(this).create(), new DepositCommandHandler(depositor))
-                .register();
+        CommandManager<CommandSender> commandManager = new CommandManagerFactory(this).create();
+        CommodityInventoryOperator operator = new CommodityInventoryOperator(currentCommodity::get);
+        CommodityDepositor depositor =
+                new CommodityDepositor(economyLookup, config, currentCommodity, operator, getLogger());
+        new DepositCommandRegistrar(commandManager, new DepositCommandHandler(depositor)).register();
+        CommodityWithdrawer withdrawer =
+                new CommodityWithdrawer(economyLookup, config, currentCommodity, operator, getLogger());
+        new WithdrawCommandRegistrar(commandManager, new WithdrawCommandHandler(withdrawer)).register();
     }
 }
