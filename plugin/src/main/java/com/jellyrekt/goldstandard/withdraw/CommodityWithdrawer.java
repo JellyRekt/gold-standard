@@ -43,7 +43,7 @@ public final class CommodityWithdrawer {
     }
 
     public WithdrawResult withdraw(Player player, Amount amount) {
-        if (amount.requested() < 1) {
+        if (!amount.isAll() && amount.requested() < 1) {
             return WithdrawResult.invalidAmount();
         }
         Optional<Economy> economy = economyLookup.economy();
@@ -63,11 +63,14 @@ public final class CommodityWithdrawer {
         }
         int affordable = account.affordable();
         int capacity = operator.capacity(player.getInventory());
-        int withdrawing = Math.min(amount.requested(), Math.min(affordable, capacity));
-        WithdrawResult.Cap cap = capFor(amount.requested(), withdrawing, affordable, capacity);
+        WithdrawResult.Cap binding = bindingCap(affordable, capacity);
+        int withdrawing = amount.orAtMost(Math.min(affordable, capacity));
         if (withdrawing < 1) {
-            return WithdrawResult.nothingToWithdraw(cap);
+            return WithdrawResult.nothingToWithdraw(binding);
         }
+        WithdrawResult.Cap cap = amount.isAll() || withdrawing == amount.requested()
+                ? WithdrawResult.Cap.NONE
+                : binding;
         try {
             currentCommodity.record();
         } catch (IllegalStateException ex) {
@@ -77,11 +80,8 @@ public final class CommodityWithdrawer {
         return exchange(account, player.getInventory(), withdrawing, cap);
     }
 
-    /** When both caps bind equally the balance is the one reported, as the reason a player can act on. */
-    private static WithdrawResult.Cap capFor(int requested, int withdrawing, int affordable, int capacity) {
-        if (withdrawing == requested) {
-            return WithdrawResult.Cap.NONE;
-        }
+    /** When both bind equally the balance is the one reported, as the reason a player can act on. */
+    private static WithdrawResult.Cap bindingCap(int affordable, int capacity) {
         return affordable <= capacity ? WithdrawResult.Cap.BALANCE : WithdrawResult.Cap.INVENTORY;
     }
 

@@ -315,6 +315,43 @@ class CommodityWithdrawerTests {
         assertEquals(new BigDecimal(startingBalance).subtract(balance[0]).intValueExact(), gained);
     }
 
+    @Test
+    void allWithdrawsTheWholePartOfTheBalance() {
+        whenBalanceIs("14.6");
+        Player player = playerWithRoomForAStack();
+        whenWithdrawing(14).thenReturn(accepted("0.6"));
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.all());
+
+        assertEquals(WithdrawResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(WithdrawResult.Cap.NONE, result.cap());
+        assertEquals(14, operator.count(player.getInventory()));
+    }
+
+    @Test
+    void allWithdrawsOnlyWhatTheInventoryHasRoomFor() {
+        Player player = playerHolding(gold(60));
+        whenWithdrawing(4).thenReturn(accepted(96));
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.all());
+
+        assertEquals(WithdrawResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(WithdrawResult.Cap.NONE, result.cap());
+        assertEquals(64, operator.count(player.getInventory()));
+    }
+
+    @Test
+    void allWithdrawsNothingWhenThereIsNothingToWithdraw() {
+        whenBalanceIs("0.4");
+        Player player = playerWithRoomForAStack();
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.all());
+
+        assertEquals(WithdrawResult.Outcome.NOTHING_TO_WITHDRAW, result.outcome());
+        assertEquals(WithdrawResult.Cap.BALANCE, result.cap());
+        verifyNothingWasWithdrawn();
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, -1, -64})
     void rejectsAnAmountThatIsNotPositive(int amount) {
