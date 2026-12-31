@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -40,6 +41,7 @@ import org.bukkit.plugin.ServicesManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.stubbing.OngoingStubbing;
 
@@ -274,6 +276,43 @@ class CommodityWithdrawerTests {
         verify(economy).deposit(PLUGIN_NAME, PLAYER_ID, PLAYER_WORLD, CURRENCY, BigDecimal.valueOf(4));
         assertLogged(Level.SEVERE);
         assertEquals("no room", logged.get(0).getThrown().getMessage());
+    }
+
+    @Test
+    void addressesTheConfiguredWorldRatherThanThePlayersWhenOneIsSet() {
+        provider.getFileConfiguration().set("world", "economy_world");
+        when(economy.getBalance(PLUGIN_NAME, PLAYER_ID, "economy_world", CURRENCY)).thenReturn(new BigDecimal("100"));
+        Player player = playerWithRoomForAStack();
+        when(economy.withdraw(PLUGIN_NAME, PLAYER_ID, "economy_world", CURRENCY, BigDecimal.valueOf(4)))
+                .thenReturn(accepted(96));
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(4));
+
+        assertEquals(WithdrawResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(4, operator.count(player.getInventory()));
+    }
+
+    /**
+     * Whatever the outcome, the items the player gains are exactly what left the balance: no case
+     * creates or destroys value.
+     */
+    @ParameterizedTest
+    @CsvSource({"100, 2, 4", "14.6, 0, 15", "100, 60, 10", "0.4, 0, 10", "5.9, 60, 10", "3.2, 60, 10", "100, 64, 5"})
+    void conservesValueWhateverTheOutcome(String startingBalance, int held, int requested) {
+        BigDecimal[] balance = {new BigDecimal(startingBalance)};
+        when(economy.getBalance(PLUGIN_NAME, PLAYER_ID, PLAYER_WORLD, CURRENCY)).thenAnswer(call -> balance[0]);
+        when(economy.withdraw(eq(PLUGIN_NAME), eq(PLAYER_ID), eq(PLAYER_WORLD), eq(CURRENCY), any(BigDecimal.class)))
+                .thenAnswer(call -> {
+                    balance[0] = balance[0].subtract(call.getArgument(4));
+                    return accepted(balance[0].toPlainString());
+                });
+        Player player = playerWith(TestInventory.playerInventoryOf(
+                held == 0 ? new TestItemStack[1] : new TestItemStack[] {gold(held)}));
+
+        withdrawer.withdraw(player, Amount.of(requested));
+
+        int gained = operator.count(player.getInventory()) - held;
+        assertEquals(new BigDecimal(startingBalance).subtract(balance[0]).intValueExact(), gained);
     }
 
     @ParameterizedTest
