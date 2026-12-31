@@ -8,22 +8,31 @@ public final class WithdrawResult {
         INVALID_AMOUNT
     }
 
+    /** What held a withdrawal below what was asked for. */
+    public enum Cap {
+        NONE,
+        BALANCE,
+        INVENTORY
+    }
+
     private final Outcome outcome;
     private final String formattedAmount;
     private final String formattedBalance;
+    private final Cap cap;
 
-    private WithdrawResult(Outcome outcome, String formattedAmount, String formattedBalance) {
+    private WithdrawResult(Outcome outcome, String formattedAmount, String formattedBalance, Cap cap) {
         this.outcome = outcome;
         this.formattedAmount = formattedAmount;
         this.formattedBalance = formattedBalance;
+        this.cap = cap;
     }
 
-    public static WithdrawResult success(String formattedAmount, String formattedBalance) {
-        return new WithdrawResult(Outcome.SUCCESS, formattedAmount, formattedBalance);
+    public static WithdrawResult success(String formattedAmount, String formattedBalance, Cap cap) {
+        return new WithdrawResult(Outcome.SUCCESS, formattedAmount, formattedBalance, cap);
     }
 
     public static WithdrawResult invalidAmount() {
-        return new WithdrawResult(Outcome.INVALID_AMOUNT, null, null);
+        return new WithdrawResult(Outcome.INVALID_AMOUNT, null, null, Cap.NONE);
     }
 
     public Outcome outcome() {
@@ -38,5 +47,10 @@ public final class WithdrawResult {
     /** The balance after the withdrawal, in the provider's own words, for {@link Outcome#SUCCESS}. */
     public String formattedBalance() {
         return formattedBalance;
+    }
+
+    /** What held the withdrawal below what was asked for, for {@link Outcome#SUCCESS}. */
+    public Cap cap() {
+        return cap;
     }
 }

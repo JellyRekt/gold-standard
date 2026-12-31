@@ -71,6 +71,7 @@ class CommodityWithdrawerTests {
         WithdrawResult result = withdrawer.withdraw(player, Amount.of(4));
 
         assertEquals(WithdrawResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(WithdrawResult.Cap.NONE, result.cap());
         assertEquals(6, operator.count(player.getInventory()));
     }
 
@@ -96,6 +97,7 @@ class CommodityWithdrawerTests {
         WithdrawResult result = withdrawer.withdraw(player, Amount.of(15));
 
         assertEquals(WithdrawResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(WithdrawResult.Cap.BALANCE, result.cap());
         assertEquals(14, operator.count(player.getInventory()));
     }
 
@@ -107,6 +109,31 @@ class CommodityWithdrawerTests {
         WithdrawResult result = withdrawer.withdraw(player, Amount.of(10));
 
         assertEquals(WithdrawResult.Outcome.SUCCESS, result.outcome());
+        assertEquals(WithdrawResult.Cap.INVENTORY, result.cap());
+        assertEquals(64, operator.count(player.getInventory()));
+    }
+
+    @Test
+    void capsAWithdrawalAtTheBalanceWhenItIsTheSmallerOfTheTwo() {
+        whenBalanceIs("3.2");
+        Player player = playerHolding(gold(60));
+        whenWithdrawing(3).thenReturn(accepted("0.2"));
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(10));
+
+        assertEquals(WithdrawResult.Cap.BALANCE, result.cap());
+        assertEquals(63, operator.count(player.getInventory()));
+    }
+
+    @Test
+    void capsAWithdrawalAtTheInventoryWhenItIsTheSmallerOfTheTwo() {
+        whenBalanceIs("5.9");
+        Player player = playerHolding(gold(60));
+        whenWithdrawing(4).thenReturn(accepted("1.9"));
+
+        WithdrawResult result = withdrawer.withdraw(player, Amount.of(10));
+
+        assertEquals(WithdrawResult.Cap.INVENTORY, result.cap());
         assertEquals(64, operator.count(player.getInventory()));
     }
 

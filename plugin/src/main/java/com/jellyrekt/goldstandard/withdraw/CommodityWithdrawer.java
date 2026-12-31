@@ -6,9 +6,11 @@ import com.jellyrekt.goldstandard.config.GoldStandardConfig;
 import com.jellyrekt.goldstandard.economy.EconomyLookup;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.UUID;
 import net.milkbowl.vault2.economy.Economy;
 import net.milkbowl.vault2.economy.EconomyResponse;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
 
 /**
  * Turns a player's economy balance back into commodity items. Call it on the server thread, so that
@@ -32,33 +34,61 @@ public final class CommodityWithdrawer {
             return WithdrawResult.invalidAmount();
         }
         Economy economy = economyLookup.economy().orElseThrow();
-        String currency = economyLookup.currency(economy).orElseThrow();
-        String world = worldOf(player);
-        int maximum = Math.min(
-                affordable(economy, player, world, currency), operator.capacity(player.getInventory()));
-        return exchange(economy, player, world, currency, Math.min(amount.requested(), maximum));
+        Account account = new Account(economy, player, economyLookup.currency(economy).orElseThrow());
+        int affordable = account.affordable();
+        int capacity = operator.capacity(player.getInventory());
+        int withdrawing = Math.min(amount.requested(), Math.min(affordable, capacity));
+        return exchange(account, player.getInventory(), withdrawing,
+                capFor(amount.requested(), withdrawing, affordable, capacity));
     }
 
-    /** Only whole units can be withdrawn, so a fractional balance keeps its fraction. */
-    private int affordable(Economy economy, Player player, String world, String currency) {
-        BigDecimal balance = economy.getBalance(economyLookup.pluginName(), player.getUniqueId(), world, currency);
-        return balance.setScale(0, RoundingMode.FLOOR).intValue();
+    /** When both caps bind equally the balance is the one reported, as the reason a player can act on. */
+    private static WithdrawResult.Cap capFor(int requested, int withdrawing, int affordable, int capacity) {
+        if (withdrawing == requested) {
+            return WithdrawResult.Cap.NONE;
+        }
+        return affordable <= capacity ? WithdrawResult.Cap.BALANCE : WithdrawResult.Cap.INVENTORY;
     }
 
-    private WithdrawResult exchange(Economy economy, Player player, String world, String currency, int amount) {
+    private WithdrawResult exchange(Account account, Inventory inventory, int amount, WithdrawResult.Cap cap) {
         BigDecimal withdrawn = BigDecimal.valueOf(amount);
-        EconomyResponse response =
-                economy.withdraw(economyLookup.pluginName(), player.getUniqueId(), world, currency, withdrawn);
-        operator.give(player.getInventory(), amount);
-        return WithdrawResult.success(
-                format(economy, withdrawn, currency), format(economy, response.balance, currency));
-    }
-
-    private String format(Economy economy, BigDecimal amount, String currency) {
-        return economy.format(economyLookup.pluginName(), amount, currency);
+        EconomyResponse response = account.withdraw(withdrawn);
+        operator.give(inventory, amount);
+        return WithdrawResult.success(account.format(withdrawn), account.format(response.balance), cap);
     }
 
     private String worldOf(Player player) {
         return config.world().orElseGet(() -> player.getWorld().getName());
+    }
+
+    /** One player's balance in one currency and one world, as the provider addresses it. */
+    private final class Account {
+
+        private final Economy economy;
+        private final UUID player;
+        private final String world;
+        private final String currency;
+
+        private Account(Economy economy, Player player, String currency) {
+            this.economy = economy;
+            this.player = player.getUniqueId();
+            this.world = worldOf(player);
+            this.currency = currency;
+        }
+
+        /** Only whole units can be withdrawn, so a fractional balance keeps its fraction. */
+        private int affordable() {
+            return economy.getBalance(economyLookup.pluginName(), player, world, currency)
+                    .setScale(0, RoundingMode.FLOOR)
+                    .intValue();
+        }
+
+        private EconomyResponse withdraw(BigDecimal amount) {
+            return economy.withdraw(economyLookup.pluginName(), player, world, currency, amount);
+        }
+
+        private String format(BigDecimal amount) {
+            return economy.format(economyLookup.pluginName(), amount, currency);
+        }
     }
 }
